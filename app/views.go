@@ -57,6 +57,15 @@ type projectRow struct {
 	Count int    `json:"count"`
 }
 
+type useRow struct {
+	Memory  string `json:"memory"` // an ID
+	Title   string `json:"title"`
+	Agent   string `json:"agent"` // empty if nobody knows
+	Project string `json:"project"`
+	Times   int64  `json:"times"`
+	At      int64  `json:"at"`
+}
+
 type eventRow struct {
 	ID      int64  `json:"id"`
 	At      int64  `json:"at"`

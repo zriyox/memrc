@@ -5,10 +5,10 @@ export const pages = ['home', 'memories', 'keys', 'activity', 'connections'] as 
 export type PageName = (typeof pages)[number]
 
 // where the user is, and what's picked there.
-export const nav = reactive<{ page: PageName; memory: string; key: string }>({ page: 'home', memory: '', key: '' })
+export const nav = reactive<{ page: PageName; memory: string; key: string; used: boolean }>({ page: 'home', memory: '', key: '', used: false })
 
-export async function go(page: PageName, pick: { memory?: string; key?: string } = {}): Promise<void> {
-  Object.assign(nav, { page, memory: '', key: '' }, pick)
+export async function go(page: PageName, pick: { memory?: string; key?: string; used?: boolean } = {}): Promise<void> {
+  Object.assign(nav, { page, memory: '', key: '', used: false }, pick)
 }
 
 export const finding = ref(false)

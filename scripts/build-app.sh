@@ -19,6 +19,10 @@ CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$
 (cd app && go build -trimpath -tags "$tags" -ldflags "-s -w -X main.version=$version" -o "../$app/Contents/MacOS/memrc-app" .)
 sed "s/VERSION/$version/" app/build/Info.plist > "$app/Contents/Info.plist"
 cp app/build/icon.icns "$app/Contents/Resources/icon.icns"
+for lang in en zh-Hans zh-Hant; do
+  mkdir -p "$app/Contents/Resources/$lang.lproj"
+  cp app/build/InfoPlist.strings "$app/Contents/Resources/$lang.lproj/"
+done
 find "$app" -name '._*' -delete
 # Not a real signature, but a Mac won't run an app without one.
 codesign --force --sign - "$app/Contents/MacOS/memrc" "$app"

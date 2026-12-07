@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { api } from '../api'
 import type { EventRow } from '../api/types'
 import StateNote from '../components/StateNote.vue'
+import UseList from '../components/UseList.vue'
 import { useLoad } from '../composables/useLoad'
-import { day, isToday, t, who, type Key } from '../composables/useText'
-import { attempt, go, say } from '../composables/useUi'
+import { byDay, t, who, type Key } from '../composables/useText'
+import { attempt, go, nav, say } from '../composables/useUi'
+
+const used = ref(nav.used)
 
 const older = shallowRef<EventRow[]>([])
 const next = shallowRef('')
@@ -23,16 +26,7 @@ async function more(): Promise<void> {
   next.value = page.next
 }
 
-const days = computed(() => {
-  const out: { name: string; events: EventRow[] }[] = []
-  for (const e of [...(data.value ?? []), ...older.value]) {
-    const name = isToday(e.at) ? t('today') : day(e.at)
-    const last = out.at(-1)
-    if (last?.name === name) last.events.push(e)
-    else out.push({ name, events: [e] })
-  }
-  return out
-})
+const days = computed(() => byDay([...(data.value ?? []), ...older.value]))
 
 const kinds: Record<string, Key> = {
   add: 'evAdd', update: 'evUpdate', archive: 'evArchive', restore: 'evRestore', scope: 'evScope', pin: 'evPin', import: 'evImport',
@@ -58,13 +52,18 @@ async function flip(e: EventRow): Promise<void> {
 
 <template>
   <h1>{{ t('activity') }}</h1>
-  <p class="sub">{{ t('activityText') }}</p>
-  <StateNote v-if="error || !data" :error="error" :slow="slow" @retry="reload" />
+  <p class="sub">{{ used ? t('usesText') : t('activityText') }}</p>
+  <div class="tabs" role="group" :aria-label="t('activity')">
+    <button type="button" :aria-pressed="!used" @click="used = false">{{ t('tabChanged') }}</button>
+    <button type="button" :aria-pressed="used" @click="used = true">{{ t('tabUsed') }}</button>
+  </div>
+  <UseList v-if="used" />
+  <StateNote v-else-if="error || !data" :error="error" :slow="slow" @retry="reload" />
   <StateNote v-else-if="!data.length" :empty="t('noActivity')" />
   <template v-else>
     <section v-for="d in days" :key="d.name">
       <h2 class="mono dayh">{{ d.name }}</h2>
-      <div v-for="e in d.events" :key="e.id" class="ev" :class="{ off: e.undo === 'done' }">
+      <div v-for="e in d.items" :key="e.id" class="ev" :class="{ off: e.undo === 'done' }">
         <span class="mono">{{ word(e) }}</span>
         <button class="t" type="button" :data-tip="title(e)" @click="open(e)">{{ title(e) }}</button>
         <span class="mono r">{{ e.memory ? e.project || t('global') : '' }}</span>

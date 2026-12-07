@@ -166,16 +166,39 @@ func countByProject(ctx context.Context, q db.Q) (map[string]int, error) {
 }
 
 // markUsed counts a read. The daily total is what "used this week" adds up.
-func markUsed(ctx context.Context, tx *sql.Tx, ids []string) error {
+func markUsed(ctx context.Context, tx *sql.Tx, ids []string, by Reader) error {
 	now := time.Now()
+	day := now.Format("2006-01-02")
 	for _, id := range ids {
 		if _, err := tx.ExecContext(ctx, `UPDATE memory SET uses = uses + 1, used_at = ? WHERE id = ?`, now.UnixMilli(), id); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO memory_use (memory_id, agent, project, day, at)
+			SELECT id, ?, ?, ?, ? FROM memory WHERE id = ?
+			ON CONFLICT DO UPDATE SET times = times + 1, at = excluded.at`, by.Agent, by.Project, day, now.UnixMilli(), id); err != nil {
+			return err
+		}
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO use_day (day, n) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET n = n + excluded.n`,
-		now.Format("2006-01-02"), len(ids))
+	_, err := tx.ExecContext(ctx, `INSERT INTO use_day (day, n) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET n = n + excluded.n`, day, len(ids))
 	return err
+}
+
+func uses(ctx context.Context, q db.Q, limit int) ([]Use, error) {
+	rows, err := q.QueryContext(ctx, `SELECT m.id, m.title, u.agent, u.project, u.times, u.at
+		FROM memory_use u JOIN memory m ON m.id = u.memory_id ORDER BY u.at DESC, m.num DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, db.Explain(err)
+	}
+	defer rows.Close()
+	var all []Use
+	for rows.Next() {
+		var u Use
+		if err := rows.Scan(&u.MemoryID, &u.Title, &u.Agent, &u.Project, &u.Times, &u.At); err != nil {
+			return nil, err
+		}
+		all = append(all, u)
+	}
+	return all, rows.Err()
 }
 
 // claudeManages is true for a copy of one of Claude's files while Claude's own

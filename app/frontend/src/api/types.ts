@@ -137,6 +137,15 @@ export interface Update {
   can: boolean
 }
 
+export interface UseRow {
+  memory: string
+  title: string
+  agent: string
+  project: string
+  times: number
+  at: number
+}
+
 export interface Api {
   version(): Promise<string>
   home(): Promise<Home>
@@ -148,6 +157,7 @@ export interface Api {
   setScope(id: string, scope: string): Promise<void>
   pin(id: string, on: boolean): Promise<void>
   events(cursor: string): Promise<Page<EventRow>>
+  uses(): Promise<UseRow[]>
   undo(id: number): Promise<void>
   keys(): Promise<KeyRow[]>
   key(id: string): Promise<KeyFull>

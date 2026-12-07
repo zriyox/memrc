@@ -43,9 +43,12 @@ const stateWord: Record<AgentState, Key> = { missing: 'off', off: 'off', waiting
     </div>
     <div class="foot">
       <div class="stats">
-        <div v-for="[label, n, unit] in [['statTotal', data.total, 'unitItems'], ['statWeek', data.week, 'unitItems'], ['statUsed', data.used, 'unitTimes']] as [Key, number, Key][]" :key="label" :data-tip="label === 'statUsed' ? t('statUsedTip') : undefined">
+        <div v-for="[label, n, unit] in [['statTotal', data.total, 'unitItems'], ['statWeek', data.week, 'unitItems']] as [Key, number, Key][]" :key="label">
           <div class="mono">{{ t(label) }}</div><CountUp :n="n" /><small>{{ t(unit) }}</small>
         </div>
+        <button type="button" :data-tip="t('statUsedTip')" @click="go('activity', { used: true })">
+          <span class="mono">{{ t('statUsed') }}</span><CountUp :n="data.used" /><small>{{ t('unitTimes') }}</small>
+        </button>
       </div>
       <div class="ais">
         <button v-for="a in data.agents" :key="a.id" type="button" :class="a.state" @click="go('connections')"><span class="face"><AgentIcon :id="a.id" /></span>{{ a.name }} <span>{{ t(stateWord[a.state]) }}</span></button>

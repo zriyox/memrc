@@ -186,15 +186,29 @@ func (s *Service) CameFrom(ctx context.Context, id string) (string, error) {
 
 // MarkUsed notes that these were read. From a sandbox it's noted later, and it's
 // no reason to fail if it can't be.
-func (s *Service) MarkUsed(ctx context.Context, ids []string) error {
+func (s *Service) MarkUsed(ctx context.Context, ids []string, by Reader) error {
 	if len(ids) == 0 {
 		return nil
 	}
 	if s.db.ReadOnly() {
-		leave(note{Used: ids})
+		leave(note{Used: ids, Who: by.Agent, Where: by.Project})
 		return nil
 	}
-	return s.db.Tx(ctx, func(tx *sql.Tx) error { return markUsed(ctx, tx, ids) })
+	return s.db.Tx(ctx, func(tx *sql.Tx) error { return markUsed(ctx, tx, ids, by) })
+}
+
+// Reader is who read a memory, and in which project.
+type Reader struct{ Agent, Project string }
+
+// Use is a memory that was read.
+type Use struct {
+	MemoryID, Title, Agent, Project string
+	Times, At                       int64
+}
+
+// Uses lists what was read lately, newest first.
+func (s *Service) Uses(ctx context.Context, limit int) ([]Use, error) {
+	return uses(ctx, s.db.Read(), limit)
 }
 
 func actor(agent string) string {

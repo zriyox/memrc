@@ -23,8 +23,25 @@ export function day(at: number): string {
 }
 
 export function clock(at: number): string {
+  return isToday(at) ? time(at) : day(at)
+}
+
+// time is the hour and minute.
+export function time(at: number): string {
   const d = new Date(at)
-  return isToday(at) ? `${two(d.getHours())}:${two(d.getMinutes())}` : day(at)
+  return `${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+// byDay puts things under the day they happened, in the order they come.
+export function byDay<T extends { at: number }>(all: T[]): { name: string; items: T[] }[] {
+  const out: { name: string; items: T[] }[] = []
+  for (const x of all) {
+    const name = isToday(x.at) ? t('today') : day(x.at)
+    const last = out.at(-1)
+    if (last?.name === name) last.items.push(x)
+    else out.push({ name, items: [x] })
+  }
+  return out
 }
 
 export function isToday(at: number): boolean {

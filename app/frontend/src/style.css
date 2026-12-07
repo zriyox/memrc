@@ -126,6 +126,9 @@ kbd { font: 500 12px/1 var(--mono); background: var(--card); border: 1px solid v
 .foot { margin-top: auto; padding-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
 .stats { display: flex; gap: 38px; }
 .stats b { font: 800 29px/1.15 var(--num); letter-spacing: -0.02em; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.stats button { text-align: left; }
+.stats button .mono { display: block; text-decoration: underline dotted; text-underline-offset: 4px; }
+.stats button:hover .mono { color: var(--accent); }
 .stats small { font-size: 12px; color: var(--mid); }
 .ais { display: flex; gap: 26px; }
 .ais button { display: flex; align-items: center; gap: 9px; }
@@ -251,6 +254,13 @@ dialog.edit textarea { min-height: min(340px, 40vh); }
 .ev { display: grid; grid-template-columns: 92px minmax(0, 1fr) 130px 48px; gap: 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); max-width: 780px; }
 .ev .t, .ev .r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev button:not(:disabled):hover { color: var(--accent); }
+.ev.use { grid-template-columns: 150px minmax(0, 1fr) 130px 48px; align-items: center; }
+.ev .by { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ev .by svg { width: 16px; height: 16px; flex: none; }
+.tabs { display: flex; gap: 6px; margin-top: 18px; }
+.tabs button { padding: 6px 14px; border-radius: 10px; border: 1px solid transparent; color: var(--mid); }
+.tabs button:hover { color: var(--ink); }
+.tabs [aria-pressed='true'] { background: var(--card); border-color: var(--line); color: var(--ink); font-weight: 600; }
 .ev.off .t { text-decoration: line-through; color: var(--mid); }
 .ev .u { text-align: right; grid-column: 4; }
 .ev .later { text-decoration: line-through; }

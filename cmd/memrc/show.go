@@ -42,7 +42,7 @@ func showCmd() *cobra.Command {
 				}
 			}
 			// Not being able to count a read is no reason to fail one.
-			if err := s.Memories.MarkUsed(ctx, ids); !errors.Is(err, db.ErrBusy) {
+			if err := s.Memories.MarkUsed(ctx, ids, s.reader()); !errors.Is(err, db.ErrBusy) {
 				return err
 			}
 			return nil
@@ -99,4 +99,13 @@ func listCmd() *cobra.Command {
 	c.Flags().BoolVar(&global, "global", false, "only global ones")
 	c.Flags().BoolVar(&archived, "archived", false, "archived ones instead")
 	return c
+}
+
+// reader is whoever is running us, and where.
+func (s *session) reader() memory.Reader {
+	r := memory.Reader{Agent: s.agent}
+	if s.project != nil {
+		r.Project = s.project.Name
+	}
+	return r
 }

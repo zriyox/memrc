@@ -98,7 +98,7 @@ func TestOpenInboxIsNotTrusted(t *testing.T) {
 
 func TestReadingFromASandboxCounts(t *testing.T) {
 	in, out, _ := sandboxed(t)
-	if err := in.MarkUsed(ctx, []string{"one", "two"}); err != nil {
+	if err := in.MarkUsed(ctx, []string{"one", "two"}, Reader{}); err != nil {
 		t.Fatal(err)
 	}
 	collect(t, out)
@@ -106,7 +106,7 @@ func TestReadingFromASandboxCounts(t *testing.T) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 	os.Setenv("MEMRC_INBOX", "/nowhere/at/all")
-	if err := in.MarkUsed(ctx, []string{"one"}); err != nil {
+	if err := in.MarkUsed(ctx, []string{"one"}, Reader{}); err != nil {
 		t.Errorf("counting got in the way: %v", err)
 	}
 }

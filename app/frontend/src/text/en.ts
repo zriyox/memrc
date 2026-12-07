@@ -151,6 +151,11 @@ export const en: Record<keyof typeof zh, string> = {
   recoverySaved: 'Recovery code saved',
 
   activityText: 'What your AIs saved on their own. Undo anything they got wrong.',
+  tabChanged: 'Changes',
+  tabUsed: 'Read by AIs',
+  usesText: 'Memories your AIs opened. Seeing the title does not count.',
+  noUses: 'No AI has opened one yet',
+  someone: 'Earlier',
   noActivity: 'Nothing yet',
   today: 'Today',
   evAdd: 'Saved',

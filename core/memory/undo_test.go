@@ -89,7 +89,7 @@ func TestUndoRefusesToLoseALaterEdit(t *testing.T) {
 func TestReadingIsNotAChange(t *testing.T) {
 	s := setup(t)
 	id := add(t, s, Draft{Title: "A"}, AddMode{}).EventID
-	if err := s.MarkUsed(ctx, []string{get(t, s, "m1").ID}); err != nil {
+	if err := s.MarkUsed(ctx, []string{get(t, s, "m1").ID}, Reader{"claude", "app"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := get(t, s, "m1").Uses; got != 1 {

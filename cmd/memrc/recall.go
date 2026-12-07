@@ -65,7 +65,7 @@ func (s *session) recall(ctx context.Context, words string, limit int, full bool
 	} else {
 		printHits(list, full)
 	}
-	if err := s.Memories.MarkUsed(ctx, ids); !errors.Is(err, db.ErrBusy) {
+	if err := s.Memories.MarkUsed(ctx, ids, s.reader()); !errors.Is(err, db.ErrBusy) {
 		return err
 	}
 	return nil

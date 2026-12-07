@@ -1,0 +1,3 @@
+/* The file stays memrc.app, so that updating keeps working. This is what people see. */
+CFBundleDisplayName = "Memrc";
+CFBundleName = "Memrc";

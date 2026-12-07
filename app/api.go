@@ -217,6 +217,18 @@ func (a *API) Pin(id string, on bool) error {
 	})
 }
 
+// Uses lists the memories AIs have read lately.
+func (a *API) Uses() ([]useRow, error) {
+	return with(a, func(ctx context.Context, app *core.App) ([]useRow, error) {
+		all, err := app.Memories.Uses(ctx, pageSize)
+		out := []useRow{}
+		for _, u := range all {
+			out = append(out, useRow{u.MemoryID, u.Title, u.Agent, u.Project, u.Times, u.At})
+		}
+		return out, err
+	})
+}
+
 // Events lists what changed, newest first.
 func (a *API) Events(cursor string) (page[eventRow], error) {
 	return with(a, func(ctx context.Context, app *core.App) (p page[eventRow], err error) {

@@ -12,15 +12,15 @@ Unicode true
 !endif
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\memrc"
 
-Name "memrc"
+Name "Memrc"
 OutFile "${OUT}"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\memrc"
 InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 SetCompressor /SOLID lzma
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey ProductName "memrc"
-VIAddVersionKey FileDescription "memrc"
+VIAddVersionKey ProductName "Memrc"
+VIAddVersionKey FileDescription "Memrc"
 VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey LegalCopyright "MIT"
 
@@ -71,12 +71,12 @@ Section
   File "${SOURCE}${SLASH}memrc.exe"
   File "${SOURCE}${SLASH}memrc-cli.exe"
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\memrc.lnk" "$INSTDIR\memrc.exe"
+  CreateShortcut "$SMPROGRAMS\Memrc.lnk" "$INSTDIR\memrc.exe"
   ReadRegStr $2 HKCU "${KEY}" "DisplayVersion"
   ${If} $2 == "" ; updating doesn't bring back an icon someone removed
-    CreateShortcut "$DESKTOP\memrc.lnk" "$INSTDIR\memrc.exe"
+    CreateShortcut "$DESKTOP\Memrc.lnk" "$INSTDIR\memrc.exe"
   ${EndIf}
-  WriteRegStr HKCU "${KEY}" "DisplayName" "memrc"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "Memrc"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\memrc.exe"
   WriteRegStr HKCU "${KEY}" "Publisher" "zriyo"
@@ -98,7 +98,7 @@ Section "Uninstall"
   Delete "$INSTDIR\memrc-cli.exe"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\memrc.lnk"
-  Delete "$DESKTOP\memrc.lnk"
+  Delete "$SMPROGRAMS\Memrc.lnk"
+  Delete "$DESKTOP\Memrc.lnk"
   DeleteRegKey HKCU "${KEY}"
 SectionEnd

@@ -23,6 +23,7 @@ export const real: Api = {
   setScope: go('SetScope'),
   pin: go('Pin'),
   events: go('Events'),
+  uses: go('Uses'),
   undo: go('Undo'),
   keys: go('Keys'),
   key: go('Key'),

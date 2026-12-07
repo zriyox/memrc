@@ -81,6 +81,17 @@ try {
     ok(name)
   }
 
+  execFileSync(cli, ['show', 'm1'], { cwd: join(home, 'app'), env: { ...env, MEMRC_AGENT: 'codex' } })
+  await run(`document.querySelectorAll('.rail button')[0].click()`)
+  await until('the count', () => run(`return document.querySelector('.stats button b')?.textContent === '1'`))
+  await click('.stats button')
+  await see('.ev.use')
+  if (!(await run(`return document.querySelector('.ev.use').innerText`)).includes('Codex')) throw new Error('it should say who read it')
+  await picture('8-used')
+  ok('what AIs read')
+  await run(`document.querySelectorAll('.rail button')[4].click()`)
+  await see('.card .sw')
+
   await click('.card .sw')
   await see('dialog .main')
   await picture('7-connect')

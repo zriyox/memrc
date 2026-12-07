@@ -1,14 +1,22 @@
 name: release
 on:
   push: { tags: ['v*'] }
+  # GitHub runs out of Macs now and then. This releases a tag on another kind.
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'The tag to release, like v1.2.3', required: true }
+      mac: { description: 'The kind of Mac to build on', default: macos-15-intel }
 permissions:
   contents: write
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 jobs:
-  release:
-    runs-on: macos-15
-    timeout-minutes: 30
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}' }
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
       - uses: pnpm/action-setup@v6
@@ -20,25 +28,54 @@ jobs:
           SIGN_KEY: ${{ secrets.MEMRC_SIGN_KEY }}
         run: |
           [ -n "$SIGN_KEY" ] || { echo "::error::The MEMRC_SIGN_KEY secret is missing, so nobody could update to this."; exit 1; }
-          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md says nothing about ${GITHUB_REF_NAME#v}."; exit 1; }
-      - run: go test ./...
-      - name: Build, pack and sign
+          awk -v v="## ${TAG#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md says nothing about ${TAG#v}."; exit 1; }
+      - run: sudo apt-get update -qq && sudo apt-get install -qq -y nsis
+      - name: Build and sign
         env:
           SIGN_KEY: ${{ secrets.MEMRC_SIGN_KEY }}
         run: |
-          version=${GITHUB_REF_NAME#v}
-          brew install --quiet makensis
-          sign() { printf '%s' "$SIGN_KEY" | go run scripts/sign.go "$version" "$1"; }
-          for arch in arm64 amd64; do
-            ARCH=$arch VERSION=$version scripts/build-app.sh
-            scripts/pack-mac.sh "dist/memrc-macos-${arch/amd64/x64}.dmg"
-            ARCH=$arch VERSION=$version scripts/build-windows.sh
-          done
-          for f in dist/*.dmg dist/*-setup.exe; do sign "$f"; done
-          (cd dist && shasum -a 256 *.dmg *-setup.exe > SHA256SUMS)
-      - name: Publish
+          for arch in amd64 arm64; do ARCH=$arch VERSION=${TAG#v} scripts/build-windows.sh; done
+          for f in dist/*-setup.exe; do printf '%s' "$SIGN_KEY" | go run scripts/sign.go "${TAG#v}" "$f"; done
+          cp notes.md dist/
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: "dist/*-setup.exe*\ndist/notes.md", if-no-files-found: error }
+
+  mac:
+    runs-on: ${{ inputs.mac || 'macos-15' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ env.TAG }}' }
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: app/frontend/pnpm-lock.yaml }
+      - run: go test ./...
+      - name: Build and sign
         env:
+          SIGN_KEY: ${{ secrets.MEMRC_SIGN_KEY }}
+        run: |
+          for arch in arm64 amd64; do
+            ARCH=$arch VERSION=${TAG#v} scripts/build-app.sh
+            scripts/pack-mac.sh "dist/memrc-macos-${arch/amd64/x64}.dmg"
+          done
+          for f in dist/*.dmg; do printf '%s' "$SIGN_KEY" | go run scripts/sign.go "${TAG#v}" "$f"; done
+      - uses: actions/upload-artifact@v7
+        with: { name: mac, path: 'dist/*.dmg*', if-no-files-found: error }
+
+  publish:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag dist/*.dmg dist/*-setup.exe dist/*.sig dist/SHA256SUMS --title "memrc ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          cd dist && ls -l
+          [ "$(ls *.dmg *-setup.exe *.sig | wc -l)" -eq 8 ] || { echo "::error::Something is missing."; exit 1; }
+          sha256sum *.dmg *-setup.exe > SHA256SUMS
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag *.dmg *-setup.exe *.sig SHA256SUMS --title "memrc ${TAG#v}" --notes-file notes.md

@@ -20,6 +20,7 @@ type note struct {
 	Archive string   `json:"archive,omitempty"` // an ID
 	Who     string   `json:"who,omitempty"`
 	Used    []string `json:"used,omitempty"` // IDs
+	Where   string   `json:"where,omitempty"`
 }
 
 // queue saves a memory from somewhere the database can't be written. The same
@@ -87,7 +88,7 @@ func (s *Service) Take(ctx context.Context, body []byte) error {
 
 func (s *Service) collect(ctx context.Context, w note) error {
 	if len(w.Used) > 0 {
-		return s.MarkUsed(ctx, w.Used)
+		return s.MarkUsed(ctx, w.Used, Reader{w.Who, w.Where})
 	}
 	if w.Archive != "" {
 		_, err := s.Archive(ctx, w.Archive, w.Who)

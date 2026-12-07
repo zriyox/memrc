@@ -150,6 +150,11 @@ export const zh = {
 
   activityText: 'AI 自己记的。记错了，点撤销。',
   noActivity: '还没有动态',
+  tabChanged: '改动',
+  tabUsed: 'AI 用到的',
+  usesText: 'AI 打开看过的记忆。只看标题的不算。',
+  noUses: 'AI 还没打开看过',
+  someone: '以前',
   today: '今天',
   evAdd: '记住了',
   evUpdate: '改了',
