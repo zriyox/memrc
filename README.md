@@ -12,7 +12,7 @@ Your API keys are encrypted, with a record of every use.<br>
 Works with Claude Code, Codex, Gemini and more, and imports the memories and keys you already have.
 
 [![Version](https://img.shields.io/github/v/release/zriyox/memrc?color=1d4e89&label=version)](https://github.com/zriyox/memrc/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20Beta-555)](https://github.com/zriyox/memrc/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-555)](https://github.com/zriyox/memrc/releases/latest)
 [![Check](https://github.com/zriyox/memrc/actions/workflows/check.yml/badge.svg)](https://github.com/zriyox/memrc/actions/workflows/check.yml)
 [![License](https://img.shields.io/github/license/zriyox/memrc?color=555)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/zriyox/memrc?style=flat&color=555)](https://github.com/zriyox/memrc/stargazers)
@@ -71,17 +71,14 @@ Download the package for your system from [Releases](https://github.com/zriyox/m
 |---|---|
 | macOS 13+ (Apple silicon) | `memrc-macos-arm64.dmg` |
 | macOS 13+ (Intel) | `memrc-macos-x64.dmg` |
-| Windows 10/11 (x64) **Beta** | `memrc-windows-x64-setup.exe` |
-| Windows 11 (ARM) **Beta** | `memrc-windows-arm64-setup.exe` |
+| Windows 10/11 (x64) | `memrc-windows-x64-setup.exe` |
+| Windows 11 (ARM) | `memrc-windows-arm64-setup.exe` |
 
 - **macOS:** open the `.dmg` and drag memrc to Applications.
 - **Windows:** run the installer and follow the steps.
 
 > [!NOTE]
 > If you see a security warning the first time: on macOS, open System Settings › Privacy & Security and click **Open Anyway**. On Windows, click **More info**, then **Run anyway**.
-
-> [!WARNING]
-> The Windows version is in beta and has not been fully tested. Please [report](https://github.com/zriyox/memrc/issues) any problems.
 
 ## Quick start
 
@@ -185,7 +182,7 @@ No. memrc works with agents that run on your computer, not with claude.ai, chatg
 
 ### Is there a Windows or Linux version?
 
-Windows is in beta. Linux is not supported yet.
+Windows is supported. Linux is not yet.
 
 ### How do I update it?
 

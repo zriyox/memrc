@@ -11,7 +11,7 @@
 支持 Claude Code、Codex、Gemini 等，已有的记忆和密钥可一键导入。
 
 [![Version](https://img.shields.io/github/v/release/zriyox/memrc?color=1d4e89&label=version)](https://github.com/zriyox/memrc/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20Beta-555)](https://github.com/zriyox/memrc/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-555)](https://github.com/zriyox/memrc/releases/latest)
 [![Check](https://github.com/zriyox/memrc/actions/workflows/check.yml/badge.svg)](https://github.com/zriyox/memrc/actions/workflows/check.yml)
 [![License](https://img.shields.io/github/license/zriyox/memrc?color=555)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/zriyox/memrc?style=flat&color=555)](https://github.com/zriyox/memrc/stargazers)
@@ -70,17 +70,14 @@ memrc 是一款开源的本地应用，为 Claude Code、Codex 和 Gemini CLI �
 |---|---|
 | macOS 13+（Apple 芯片） | `memrc-macos-arm64.dmg` |
 | macOS 13+（Intel） | `memrc-macos-x64.dmg` |
-| Windows 10/11（x64）**Beta** | `memrc-windows-x64-setup.exe` |
-| Windows 11（ARM）**Beta** | `memrc-windows-arm64-setup.exe` |
+| Windows 10/11（x64） | `memrc-windows-x64-setup.exe` |
+| Windows 11（ARM） | `memrc-windows-arm64-setup.exe` |
 
 - **macOS**：打开 `.dmg`，将 memrc 拖入「应用程序」文件夹。
 - **Windows**：运行安装程序，按照提示完成安装。
 
 > [!NOTE]
 > 首次打开时如出现安全提示：macOS 请前往「系统设置 › 隐私与安全性」，点击「仍要打开」；Windows 请点击「更多信息 › 仍要运行」。
-
-> [!WARNING]
-> Windows 版本处于 Beta 阶段，尚未经过完整测试，遇到问题欢迎[反馈](https://github.com/zriyox/memrc/issues)。
 
 ## 快速开始
 
@@ -184,7 +181,7 @@ flowchart LR
 
 ### 支持 Windows 和 Linux 吗？
 
-Windows 目前为 Beta 版本，暂不支持 Linux。
+支持 Windows，暂不支持 Linux。
 
 ### 如何更新？
 
