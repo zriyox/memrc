@@ -21,6 +21,7 @@ export const zh = {
   statTotal: '一共记住',
   statWeek: '本周新记',
   statUsed: '本周用到',
+  statUsedTip: 'AI 打开看过全文的次数，只看标题不算',
   unitItems: '条',
   unitTimes: '次',
   firstTime: '还没记东西。接上一个 AI 就开始了。',

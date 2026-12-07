@@ -184,9 +184,14 @@ func (s *Service) CameFrom(ctx context.Context, id string) (string, error) {
 	return cameFrom(ctx, s.db.Read(), id)
 }
 
-// MarkUsed notes that these were read. Where we can't write, it does nothing.
+// MarkUsed notes that these were read. From a sandbox it's noted later, and it's
+// no reason to fail if it can't be.
 func (s *Service) MarkUsed(ctx context.Context, ids []string) error {
-	if len(ids) == 0 || s.db.ReadOnly() {
+	if len(ids) == 0 {
+		return nil
+	}
+	if s.db.ReadOnly() {
+		leave(note{Used: ids})
 		return nil
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error { return markUsed(ctx, tx, ids) })

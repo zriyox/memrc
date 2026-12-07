@@ -23,6 +23,7 @@ export const en: Record<keyof typeof zh, string> = {
   statTotal: 'Memories',
   statWeek: 'New this week',
   statUsed: 'Used this week',
+  statUsedTip: 'How often an AI opened one. Seeing the title doesn\'t count.',
   unitItems: '',
   unitTimes: 'times',
   firstTime: 'Nothing saved yet. Connect an AI to start.',

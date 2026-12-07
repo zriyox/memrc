@@ -12,12 +12,14 @@ import (
 	"github.com/zriyox/memrc/internal/inbox"
 )
 
-// note is something waiting to be done: a memory to store, or one to put away.
+// note is something waiting to be done: a memory to store, one to put away, or
+// some that were read.
 type note struct {
-	Draft   Draft   `json:"draft"`
-	Mode    AddMode `json:"mode"`
-	Archive string  `json:"archive,omitempty"` // an ID
-	Who     string  `json:"who,omitempty"`
+	Draft   Draft    `json:"draft"`
+	Mode    AddMode  `json:"mode"`
+	Archive string   `json:"archive,omitempty"` // an ID
+	Who     string   `json:"who,omitempty"`
+	Used    []string `json:"used,omitempty"` // IDs
 }
 
 // queue saves a memory from somewhere the database can't be written. The same
@@ -84,6 +86,9 @@ func (s *Service) Take(ctx context.Context, body []byte) error {
 }
 
 func (s *Service) collect(ctx context.Context, w note) error {
+	if len(w.Used) > 0 {
+		return s.MarkUsed(ctx, w.Used)
+	}
 	if w.Archive != "" {
 		_, err := s.Archive(ctx, w.Archive, w.Who)
 		return err

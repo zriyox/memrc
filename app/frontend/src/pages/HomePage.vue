@@ -43,7 +43,7 @@ const stateWord: Record<AgentState, Key> = { missing: 'off', off: 'off', waiting
     </div>
     <div class="foot">
       <div class="stats">
-        <div v-for="[label, n, unit] in [['statTotal', data.total, 'unitItems'], ['statWeek', data.week, 'unitItems'], ['statUsed', data.used, 'unitTimes']] as [Key, number, Key][]" :key="label">
+        <div v-for="[label, n, unit] in [['statTotal', data.total, 'unitItems'], ['statWeek', data.week, 'unitItems'], ['statUsed', data.used, 'unitTimes']] as [Key, number, Key][]" :key="label" :data-tip="label === 'statUsed' ? t('statUsedTip') : undefined">
           <div class="mono">{{ t(label) }}</div><CountUp :n="n" /><small>{{ t(unit) }}</small>
         </div>
       </div>

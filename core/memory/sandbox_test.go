@@ -95,3 +95,18 @@ func TestOpenInboxIsNotTrusted(t *testing.T) {
 		t.Fatal("took a note from a folder anyone can write to")
 	}
 }
+
+func TestReadingFromASandboxCounts(t *testing.T) {
+	in, out, _ := sandboxed(t)
+	if err := in.MarkUsed(ctx, []string{"one", "two"}); err != nil {
+		t.Fatal(err)
+	}
+	collect(t, out)
+	if got, err := out.Stats(ctx); err != nil || got.UsedThisWeek != 2 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	os.Setenv("MEMRC_INBOX", "/nowhere/at/all")
+	if err := in.MarkUsed(ctx, []string{"one"}); err != nil {
+		t.Errorf("counting got in the way: %v", err)
+	}
+}

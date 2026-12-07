@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - On Windows, the app showed sample data instead of yours. If you have 0.1.0 there, please download this one: it can't update itself.
+- What Codex reads now counts as used.
 
 ## 0.1.0
 
