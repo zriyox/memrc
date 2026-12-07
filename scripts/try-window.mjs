@@ -1,4 +1,5 @@
 // Opens the app on Windows and uses it: node try-window.mjs memrc.exe memrc-cli.exe pictures
+// The app has to be built with the e2e tag.
 // Everything happens in a made-up home folder.
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ for (const dir of ['.claude/projects/x/memory', 'app/.git']) mkdirSync(join(home
 mkdirSync(pictures, { recursive: true })
 writeFileSync(settings, '{\n  "model": "opus"\n}\n')
 const before = readFileSync(settings, 'utf8')
-const env = { ...process.env, USERPROFILE: home, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
+const env = { ...process.env, USERPROFILE: home, MEMRC_E2E: String(port) }
 execFileSync(cli, ['add', '--title', 'Zebras are striped', '--body', 'black on white'], { cwd: join(home, 'app'), env })
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

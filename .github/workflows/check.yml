@@ -63,7 +63,7 @@ jobs:
           go build -o "$env:RUNNER_TEMP\memrc.exe" ./cmd/memrc
           if ($LASTEXITCODE) { exit 1 }
           cd app
-          go build -tags production -o "$env:RUNNER_TEMP\memrc-app.exe" .
+          go build -tags "production,e2e" -o "$env:RUNNER_TEMP\memrc-app.exe" .
       - name: Try it out
         run: scripts/try-windows.ps1 "$env:RUNNER_TEMP\memrc.exe"
       - name: Install it, use it and uninstall it

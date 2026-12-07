@@ -23,6 +23,7 @@ var dist embed.FS
 var (
 	wrap    = func(h http.Handler) http.Handler { return h }
 	started = func(*application.WebviewWindow) {}
+	browser []string // extra arguments for the one Windows shows us in
 )
 
 func main() {
@@ -37,6 +38,7 @@ func main() {
 		Services:    []application.Service{application.NewService(api)},
 		Assets:      application.AssetOptions{Handler: wrap(application.AssetFileServerFS(assets))},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Windows:     application.WindowsOptions{AdditionalBrowserArgs: browser},
 	})
 	api.clip = app.Clipboard
 	api.browse = app.Browser.OpenURL
