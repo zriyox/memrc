@@ -7,8 +7,9 @@
 ### One long-term memory for all your agents
 
 **Say it once. Every agent remembers.**<br>
-Works with Claude Code, Codex, Gemini and more, and imports the memories and keys you already have.<br>
-Keys are encrypted, with a record of every use.
+A desktop app. One switch connects an agent, and switching it off puts everything back.<br>
+Your API keys are encrypted, with a record of every use.<br>
+Works with Claude Code, Codex, Gemini and more, and imports the memories and keys you already have.
 
 [![Version](https://img.shields.io/github/v/release/zriyox/memrc?color=1d4e89&label=version)](https://github.com/zriyox/memrc/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20Beta-555)](https://github.com/zriyox/memrc/releases/latest)

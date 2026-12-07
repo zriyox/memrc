@@ -7,7 +7,8 @@
 ### 一份长期记忆，所有 Agent 共用
 
 **说过一次，每个 Agent 都记得。**<br>
-支持 Claude Code、Codex、Gemini 等，已有的记忆和密钥可一键导入；密钥加密保管，用在哪都查得到。
+桌面软件，一个开关接入，关闭即还原；密钥加密保管，用在哪都查得到。<br>
+支持 Claude Code、Codex、Gemini 等，已有的记忆和密钥可一键导入。
 
 [![Version](https://img.shields.io/github/v/release/zriyox/memrc?color=1d4e89&label=version)](https://github.com/zriyox/memrc/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20Beta-555)](https://github.com/zriyox/memrc/releases/latest)
