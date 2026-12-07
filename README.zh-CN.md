@@ -21,7 +21,9 @@
 
 </div>
 
-![memrc 首页](docs/assets/home.zh-CN.png)
+![memrc：Claude Code、Codex、Gemini 共享长期记忆的桌面应用](docs/assets/home.zh-CN.png)
+
+memrc 是一款开源的本地应用，为 Claude Code、Codex 和 Gemini CLI 等 AI 编程 Agent 提供**共享的长期记忆**和**密钥管理**。在一个 Agent 中说明过的要求、决定和踩过的坑，其他 Agent 在新会话中即可直接使用。所有数据保存在本机的 SQLite 数据库中，无需账号和云服务。
 
 ## 为什么使用 memrc
 
@@ -155,35 +157,41 @@ flowchart LR
 
 ## 常见问题
 
-<details>
-<summary>接入后会影响原有的记忆吗？</summary>
+### 如何让 Claude Code 和 Codex 共享记忆？
 
-不会。接入后，AI 自带的记忆功能会关闭，原有记忆文件保留不变；取消接入后恢复使用。
-</details>
+安装 memrc，在「连接」页面打开 Claude Code 和 Codex 的开关，然后新建会话。此后两者读写同一份记忆。
 
-<details>
-<summary>支持网页版 AI 吗？</summary>
+### 与 CLAUDE.md、AGENTS.md 有什么区别？
 
-不支持。memrc 仅适用于在本机运行的 AI 工具，不适用于 claude.ai、chatgpt.com 和 gemini.google.com。
-</details>
+`CLAUDE.md` 和 `AGENTS.md` 需要手动维护，每次会话完整加载，且各工具只读取自己的文件。memrc 由 Agent 自动保存和更新，会话开始时只加载标题，所有 Agent 共用。两者可以同时使用。
 
-<details>
-<summary>支持 Windows 和 Linux 吗？</summary>
+### 需要配置 MCP 吗？
+
+不需要。memrc 通过钩子和 Skill 接入，打开开关即可。
+
+### 会占用多少上下文？
+
+保存 5,000 条记忆时，会话开始加载的内容仍低于 4,000 token，正文按需读取。
+
+### 接入后会影响原有的记忆吗？
+
+不会。接入后，Agent 自带的记忆功能会关闭，原有记忆文件保留不变；取消接入后恢复使用。
+
+### 支持网页版 AI 吗？
+
+不支持。memrc 仅适用于在本机运行的 Agent，不适用于 claude.ai、chatgpt.com 和 gemini.google.com。
+
+### 支持 Windows 和 Linux 吗？
 
 Windows 目前为 Beta 版本，暂不支持 Linux。
-</details>
 
-<details>
-<summary>如何更新？</summary>
+### 如何更新？
 
 有新版本时，客户端左下角会出现更新按钮，点击后自动下载、校验签名并重新启动。不会在未经确认的情况下更新。
-</details>
 
-<details>
-<summary>如何卸载？</summary>
+### 如何卸载？
 
 在「连接」页面关闭所有开关，然后删除 `memrc.app`（Windows 在系统设置中卸载）。如需同时清除数据，请删除 `~/.memrc` 和 `~/.config/memrc`。
-</details>
 
 ## 从源码构建
 

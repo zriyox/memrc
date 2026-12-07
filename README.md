@@ -22,7 +22,9 @@ English | [简体中文](README.zh-CN.md)
 
 </div>
 
-![The memrc home screen](docs/assets/home.png)
+![memrc, a desktop app that gives Claude Code, Codex and Gemini shared long-term memory](docs/assets/home.png)
+
+memrc is an open-source, local-first app that gives AI coding agents such as Claude Code, Codex and Gemini CLI one **shared, persistent memory** and one place for **API keys**. Explain a rule, a decision or a mistake to one agent, and the others know it in their next session. Everything is stored in a SQLite database on your computer. There is no account and no cloud service.
 
 ## Why memrc
 
@@ -156,35 +158,41 @@ memrc only appends to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`. Existing content
 
 ## FAQ
 
-<details>
-<summary>What happens to the memories my AI already has?</summary>
+### How do I share memory between Claude Code and Codex?
 
-They stay where they are. Connecting a tool turns off its built-in memory and leaves the files alone. Disconnecting turns it back on.
-</details>
+Install memrc, switch on Claude Code and Codex under Connections, and start a new session. From then on they read and write the same memory.
 
-<details>
-<summary>Does it work with AI chats in the browser?</summary>
+### How is this different from CLAUDE.md and AGENTS.md?
 
-No. memrc works with tools that run on your computer, not with claude.ai, chatgpt.com or gemini.google.com.
-</details>
+You maintain `CLAUDE.md` and `AGENTS.md` by hand, they load in full every session, and each tool reads only its own. With memrc, agents save and update memories themselves, sessions start with titles only, and every agent shares them. You can use both.
 
-<details>
-<summary>Is there a Windows or Linux version?</summary>
+### Do I need to set up an MCP server?
+
+No. memrc connects through hooks and a skill. Flip a switch and it works.
+
+### How much context does it use?
+
+With 5,000 memories saved, a session starts with less than 4,000 tokens. The rest is read when it's needed.
+
+### What happens to the memories my agent already has?
+
+They stay where they are. Connecting an agent turns off its built-in memory and leaves the files alone. Disconnecting turns it back on.
+
+### Does it work with AI chats in the browser?
+
+No. memrc works with agents that run on your computer, not with claude.ai, chatgpt.com or gemini.google.com.
+
+### Is there a Windows or Linux version?
 
 Windows is in beta. Linux is not supported yet.
-</details>
 
-<details>
-<summary>How do I update it?</summary>
+### How do I update it?
 
 When a new version is out, an update button appears at the bottom left of the app. It downloads the update, checks its signature and restarts. Nothing is updated without your confirmation.
-</details>
 
-<details>
-<summary>How do I uninstall it?</summary>
+### How do I uninstall it?
 
 Switch everything off under Connections, then delete `memrc.app`, or uninstall it in Settings on Windows. To remove your data as well, delete `~/.memrc` and `~/.config/memrc`.
-</details>
 
 ## Build from source
 
