@@ -1,8 +1,7 @@
 import type { Api } from './types'
 
-const bridge = (window as { webkit?: { messageHandlers?: { external?: unknown } } }).webkit?.messageHandlers?.external
+// Go answers, always. Made-up data is for working on the window in a browser,
+// and has to be asked for when building: the app must never have it.
+export const inApp = import.meta.env.MODE !== 'demo'
 
-// Inside the app Go answers. In a plain browser the demo does.
-export const inApp = import.meta.env.MODE !== 'demo' && (location.protocol === 'wails:' || !!bridge)
-
-export const api: Api = inApp ? (await import('./real')).real : (await import('./demo')).demo
+export const api: Api = import.meta.env.MODE === 'demo' ? (await import('./demo')).demo : (await import('./real')).real

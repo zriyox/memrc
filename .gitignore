@@ -2,6 +2,7 @@
 /bin/
 /dist/
 /app/frontend/dist/
+/app/frontend/dist-demo/
 /app/frontend/node_modules/
 *.test
 *.out

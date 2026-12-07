@@ -66,7 +66,7 @@ jobs:
           go build -tags production -o "$env:RUNNER_TEMP\memrc-app.exe" .
       - name: Try it out
         run: scripts/try-windows.ps1 "$env:RUNNER_TEMP\memrc.exe"
-      - name: Install it and uninstall it
+      - name: Install it, use it and uninstall it
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS"
           if (-not (Test-Path "$nsis\makensis.exe")) { choco install nsis -y --no-progress | Out-Null }
@@ -79,5 +79,11 @@ jobs:
           $at = "$env:LOCALAPPDATA\Programs\memrc"
           & "$at\memrc-cli.exe" --version
           if ($LASTEXITCODE -or -not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\memrc.lnk")) { throw 'not installed' }
+          node scripts/try-window.mjs "$at\memrc.exe" "$at\memrc-cli.exe" "$env:RUNNER_TEMP\pictures"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Sleep 2
           Start-Process "$at\uninstall.exe" "/S _?=$at" -Wait
           if (Test-Path "$at\memrc.exe") { throw 'still there' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: windows-pictures, path: '${{ runner.temp }}/pictures', if-no-files-found: ignore }

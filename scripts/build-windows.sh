@@ -9,6 +9,7 @@ command -v makensis >/dev/null || { echo "Install NSIS first, for makensis" >&2;
 out=$PWD/dist/windows-$arch setup=$PWD/dist/memrc-windows-${arch/amd64/x64}-setup.exe
 
 (cd app/frontend && pnpm install --frozen-lockfile --silent && pnpm run --silent build)
+if grep -rq VOICE_API_KEY app/frontend/dist; then echo "The app has made-up data in it" >&2; exit 1; fi
 mkdir -p "$out"
 export GOOS=windows GOARCH="$arch" CGO_ENABLED=0
 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$out/memrc-cli.exe" ./cmd/memrc

@@ -10,6 +10,7 @@ tags=production${1:+,$1}
 app=dist/memrc.app
 
 (cd app/frontend && pnpm install --frozen-lockfile --silent && pnpm run --silent build)
+if grep -rq VOICE_API_KEY app/frontend/dist; then echo "The app has made-up data in it" >&2; exit 1; fi
 rm -rf "$app" && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 clang=arm64; [ "$arch" = amd64 ] && clang=x86_64
 export MACOSX_DEPLOYMENT_TARGET=13.0 GOOS=darwin GOARCH="$arch" CGO_ENABLED=1 CC="clang -arch $clang"
