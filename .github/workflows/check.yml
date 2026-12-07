@@ -1,0 +1,83 @@
+name: check
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: app/frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+        working-directory: app/frontend
+      - run: scripts/check.sh
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: app/frontend/pnpm-lock.yaml }
+      - run: go test ./...
+      - run: scripts/build-app.sh && scripts/pack-mac.sh dist/memrc.dmg
+      - run: go vet .
+        working-directory: app
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: app/frontend/pnpm-lock.yaml }
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+        working-directory: app/frontend
+      - name: Build
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE) { exit 1 }
+          go build -o "$env:RUNNER_TEMP\memrc.exe" ./cmd/memrc
+          if ($LASTEXITCODE) { exit 1 }
+          cd app
+          go build -tags production -o "$env:RUNNER_TEMP\memrc-app.exe" .
+      - name: Try it out
+        run: scripts/try-windows.ps1 "$env:RUNNER_TEMP\memrc.exe"
+      - name: Install it and uninstall it
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS"
+          if (-not (Test-Path "$nsis\makensis.exe")) { choco install nsis -y --no-progress | Out-Null }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\pack" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\memrc-app.exe" "$env:RUNNER_TEMP\pack\memrc.exe"
+          Copy-Item "$env:RUNNER_TEMP\memrc.exe" "$env:RUNNER_TEMP\pack\memrc-cli.exe"
+          & "$nsis\makensis.exe" /V2 /INPUTCHARSET UTF8 /DVERSION=0.0.1 "/DSOURCE=$env:RUNNER_TEMP\pack" "/DOUT=$env:RUNNER_TEMP\setup.exe" app/build/installer.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process "$env:RUNNER_TEMP\setup.exe" /S -Wait
+          $at = "$env:LOCALAPPDATA\Programs\memrc"
+          & "$at\memrc-cli.exe" --version
+          if ($LASTEXITCODE -or -not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\memrc.lnk")) { throw 'not installed' }
+          Start-Process "$at\uninstall.exe" "/S _?=$at" -Wait
+          if (Test-Path "$at\memrc.exe") { throw 'still there' }

@@ -1,0 +1,91 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/zriyox/memrc/core/memory"
+)
+
+func addCmd() *cobra.Command {
+	var d memory.Draft
+	var mode memory.AddMode
+	c := &cobra.Command{
+		Use: "add --title <one line>", Short: "Save a memory", Args: cobra.NoArgs,
+		RunE: with(func(ctx context.Context, s *session, _ []string) error {
+			if d.Body == "-" {
+				body, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					return err
+				}
+				d.Body = string(body)
+			}
+			return s.add(ctx, d, mode)
+		}),
+	}
+	f := c.Flags()
+	f.StringVar(&d.Title, "title", "", "what to remember, in one line")
+	f.StringVar(&d.Summary, "summary", "", "one sentence more")
+	f.StringVar(&d.Body, "body", "", `the details; "-" reads them from standard input`)
+	f.StringVar(&d.Quote, "quote", "", "what the user said, word for word")
+	f.StringVar(&d.Kind, "kind", "", "feedback, project, reference or user")
+	f.BoolVar(&d.Global, "global", false, "for every project")
+	f.StringVar(&mode.Update, "update", "", "change this memory instead of adding one")
+	f.BoolVar(&mode.ForceNew, "new", false, "add it even if something similar exists")
+	f.BoolVar(&mode.NotSecret, "not-secret", false, "it looks like a key but isn't one")
+	c.MarkFlagRequired("title")
+	c.MarkFlagsMutuallyExclusive("update", "new")
+	c.MarkFlagsMutuallyExclusive("update", "global") // moving one is what scope is for
+	return c
+}
+
+func (s *session) add(ctx context.Context, d memory.Draft, mode memory.AddMode) error {
+	d.Agent, d.Thread, d.Dir = s.agent, s.thread, s.dir
+	if s.project != nil {
+		d.ProjectID = s.project.ID
+	} else if !d.Global && mode.Update == "" {
+		return memory.ErrNoProject
+	}
+	r, err := s.Memories.Add(ctx, d, mode)
+	if err != nil {
+		return err
+	}
+	switch r.Status {
+	case memory.Created:
+		return s.say("saved", r.Memory.Ref())
+	case memory.Updated:
+		return s.say("updated", r.Memory.Ref())
+	case memory.Same:
+		return s.say("already have", r.Memory.Ref())
+	case memory.Queued:
+		if s.json {
+			return printJSON(map[string]string{"status": memory.Queued})
+		}
+		fmt.Println("saved; memrc stores it once this sandbox is done")
+		return nil
+	}
+	if err := s.askSimilar(ctx, r.Similar); err != nil {
+		return err
+	}
+	return errSimilar
+}
+
+func (s *session) askSimilar(ctx context.Context, similar []memory.Memory) error {
+	list, err := s.views(ctx, similar)
+	if err != nil {
+		return err
+	}
+	if s.json {
+		return printJSON(map[string]any{"status": "similar", "similar": list})
+	}
+	fmt.Println("NOT saved yet. Similar:")
+	for _, v := range list {
+		fmt.Printf("  %s  %s\n", v.ID, v.Title)
+	}
+	fmt.Printf("Same thing? Run again with --update %s. Otherwise add --new.\n", list[0].ID)
+	return nil
+}

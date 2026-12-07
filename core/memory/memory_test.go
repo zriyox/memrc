@@ -1,0 +1,135 @@
+package memory
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/zriyox/memrc/internal/db"
+)
+
+var ctx = context.Background()
+
+func setup(t *testing.T) *Service {
+	t.Helper()
+	d, err := db.Open(filepath.Join(t.TempDir(), "memrc.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	err = d.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO project (id, name, created_at) VALUES ('p1', 'one', 0), ('p2', 'two', 0)`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(d)
+}
+
+func add(t *testing.T, s *Service, d Draft, mode AddMode) AddResult {
+	t.Helper()
+	if d.ProjectID == "" {
+		d.ProjectID = "p1"
+	}
+	r, err := s.Add(ctx, d, mode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestOneEntryPerFact(t *testing.T) {
+	s := setup(t)
+	first := add(t, s, Draft{Title: "测试库现用 B 库", Quote: "用 B 库"}, AddMode{})
+	if first.Status != Created || first.Memory.Ref() != "m1" {
+		t.Fatalf("first: %+v", first)
+	}
+	if again := add(t, s, Draft{Title: "测试库现用 B 库"}, AddMode{}); again.Status != Same || again.Memory.ID != first.Memory.ID {
+		t.Fatalf("saying it again: %+v", again)
+	}
+
+	asked := add(t, s, Draft{Title: "测试库改用 C 库"}, AddMode{})
+	if asked.Status != Similar || len(asked.Similar) != 1 || asked.Similar[0].ID != first.Memory.ID {
+		t.Fatalf("saying it differently: %+v", asked)
+	}
+	if all, _ := s.List(ctx, Filter{}); len(all) != 1 {
+		t.Fatalf("asking saved something: %d", len(all))
+	}
+
+	changed := add(t, s, Draft{Title: "测试库改用 C 库"}, AddMode{Update: "m1"})
+	if changed.Status != Updated || changed.Memory.Quote != "用 B 库" {
+		t.Fatalf("updating: %+v", changed)
+	}
+	if all, _ := s.List(ctx, Filter{}); len(all) != 1 || all[0].Title != "测试库改用 C 库" {
+		t.Fatalf("after updating: %+v", all)
+	}
+	var old string
+	s.db.Read().QueryRowContext(ctx, `SELECT before FROM event WHERE id = ?`, changed.EventID).Scan(&old)
+	if !strings.Contains(old, "B 库") {
+		t.Fatalf("the old wording is gone: %q", old)
+	}
+
+	if more := add(t, s, Draft{Title: "测试库改用 D 库"}, AddMode{ForceNew: true}); more.Status != Created {
+		t.Fatalf("adding anyway: %+v", more)
+	}
+	if all, _ := s.List(ctx, Filter{}); len(all) != 2 {
+		t.Fatalf("after adding anyway: %d", len(all))
+	}
+}
+
+func TestUnrelatedMemoriesDoNotAsk(t *testing.T) {
+	s := setup(t)
+	add(t, s, Draft{Title: "测试库现用 B 库"}, AddMode{})
+	for _, d := range []Draft{{Title: "回复要短"}, {Title: "测试库现用 B 库", ProjectID: "p2"}} {
+		if r := add(t, s, d, AddMode{}); r.Status != Created {
+			t.Errorf("%+v: %+v", d, r)
+		}
+	}
+}
+
+func TestGlobalCoversEveryProject(t *testing.T) {
+	s := setup(t)
+	if _, err := s.Add(ctx, Draft{Title: "use pnpm", Global: true}, AddMode{}); err != nil {
+		t.Fatal(err)
+	}
+	if r := add(t, s, Draft{Title: "use pnpm"}, AddMode{}); r.Status != Same {
+		t.Fatalf("a project repeated a global memory: %+v", r)
+	}
+}
+
+func TestKeysAreRefused(t *testing.T) {
+	s := setup(t)
+	fake := "sk-" + strings.Repeat("a1", 12)
+	d := Draft{ProjectID: "p1", Title: "voice api", Body: "the key is " + fake}
+	if _, err := s.Add(ctx, d, AddMode{}); !errors.Is(err, ErrLooksSecret) {
+		t.Fatalf("got %v", err)
+	} else if strings.Contains(err.Error(), fake) {
+		t.Fatal("the error repeats the key")
+	}
+	if r, err := s.Add(ctx, d, AddMode{NotSecret: true}); err != nil || r.Status != Created {
+		t.Fatalf("overriding: %+v %v", r, err)
+	}
+	long := Draft{ProjectID: "p1", Title: "good build", Body: "sha256 " + strings.Repeat("9f86d081", 8)}
+	if r, err := s.Add(ctx, long, AddMode{}); err != nil || r.Status != Created {
+		t.Fatalf("a hash: %+v %v", r, err)
+	}
+}
+
+func TestBadDrafts(t *testing.T) {
+	s := setup(t)
+	for _, d := range []Draft{{Title: " \n "}, {Title: strings.Repeat("长", 81)}, {Title: "x", Kind: "nonsense"}} {
+		if _, err := s.Add(ctx, d, AddMode{}); err == nil {
+			t.Errorf("%+v was accepted", d)
+		}
+	}
+	if r := add(t, s, Draft{Title: "two\nlines\t here"}, AddMode{}); r.Memory.Title != "two lines here" {
+		t.Errorf("title is %q", r.Memory.Title)
+	}
+	if _, err := s.Add(ctx, Draft{Title: "x"}, AddMode{Update: "m99"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("updating nothing gave %v", err)
+	}
+}

@@ -1,0 +1,21 @@
+# builds
+/bin/
+/dist/
+/app/frontend/dist/
+/app/frontend/node_modules/
+*.test
+*.out
+
+# anything that could hold a real memory or a real key
+*.db
+*.db-*
+.memrc/
+*.env
+.env*
+/private/
+
+# machine noise
+.DS_Store
+._*
+.idea/
+.vscode/

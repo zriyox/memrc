@@ -1,0 +1,216 @@
+<div align="center">
+
+<img src="docs/assets/logo.svg" width="88" alt="memrc">
+
+# memrc
+
+### One long-term memory for all your agents
+
+**Say it once. Every agent remembers.**<br>
+Works with Claude Code, Codex, Gemini and more, and imports the memories and keys you already have.<br>
+Keys are encrypted, with a record of every use.
+
+[![Version](https://img.shields.io/github/v/release/zriyox/memrc?color=1d4e89&label=version)](https://github.com/zriyox/memrc/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20Beta-555)](https://github.com/zriyox/memrc/releases/latest)
+[![Check](https://github.com/zriyox/memrc/actions/workflows/check.yml/badge.svg)](https://github.com/zriyox/memrc/actions/workflows/check.yml)
+[![License](https://img.shields.io/github/license/zriyox/memrc?color=555)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/zriyox/memrc?style=flat&color=555)](https://github.com/zriyox/memrc/stargazers)
+
+English | [简体中文](README.zh-CN.md)
+
+**[Install](#install) · [Quick start](#quick-start) · [Features](#features) · [FAQ](#faq)**
+
+</div>
+
+![The memrc home screen](docs/assets/home.png)
+
+## Why memrc
+
+Using several AI coding tools side by side comes with a few problems:
+
+| Problem | What memrc does |
+|---|---|
+| **Memory isn't shared.** Anything you explain to one tool has to be explained again to the next. | Every tool reads and writes the same memory. Save something in one and the others have it. |
+| **Rules live in several places.** `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` drift apart. | Each memory is stored once. Change it and the change applies everywhere. |
+| **Context fills up.** Rule files keep growing and load in full every session. | Sessions start with titles only. The text is read when it's needed. |
+| **Keys are hard to track.** They end up in chats, with no record of who used them or what for. | Keys are encrypted, their use is recorded, and they can be replaced in one place. |
+
+## Features
+
+**Shared memory**
+
+- Works with Claude Code, Codex, Gemini CLI and Antigravity
+- The AI saves, updates and archives memories during the conversation
+- Imports the memories Claude Code and Codex already have
+- Search across all projects, or make a memory global
+- Every change is recorded and can be undone
+
+**Key management**
+
+- AES-256-GCM encryption. The AI works with parameter names, not values
+- Records the tool, date, project, parameters and purpose of every use
+- Finds files that still contain the old key when you replace one
+- Imports keys from past Claude Code and Codex conversations, without duplicates
+- Any number of parameters per service. Paste them all at once
+
+**Setup and removal**
+
+- One switch per tool. All changes are listed and backed up first
+- Switch it off to restore your original settings
+
+![Key management](docs/assets/keys.png)
+
+## Install
+
+Download the package for your system from [Releases](https://github.com/zriyox/memrc/releases/latest):
+
+| System | Package |
+|---|---|
+| macOS 13+ (Apple silicon) | `memrc-macos-arm64.dmg` |
+| macOS 13+ (Intel) | `memrc-macos-x64.dmg` |
+| Windows 10/11 (x64) **Beta** | `memrc-windows-x64-setup.exe` |
+| Windows 11 (ARM) **Beta** | `memrc-windows-arm64-setup.exe` |
+
+- **macOS:** open the `.dmg` and drag memrc to Applications.
+- **Windows:** run the installer and follow the steps.
+
+> [!NOTE]
+> If you see a security warning the first time: on macOS, open System Settings › Privacy & Security and click **Open Anyway**. On Windows, click **More info**, then **Run anyway**.
+
+> [!WARNING]
+> The Windows version is in beta and has not been fully tested. Please [report](https://github.com/zriyox/memrc/issues) any problems.
+
+## Quick start
+
+1. Open memrc and follow the setup guide.
+2. Under Connections, switch on the tools you use and confirm the changes.
+3. Start a new AI session. Shared memory is now available.
+
+![Connecting Claude Code](docs/assets/connect.png)
+
+> [!TIP]
+> For Codex, also type `/hooks` in Codex and trust the two hooks from memrc.
+
+Then talk to your AI as usual:
+
+| You say | The AI |
+|---|---|
+| "Always use pnpm here." | Saves the rule, the reason and your words |
+| "What's the deploy command?" | Looks it up before answering |
+| "The deploy script is green now." | Updates the existing memory |
+| "That's wrong, forget it." | Archives the memory. This can be undone |
+
+<details>
+<summary>Install from the command line</summary>
+
+Requires Go 1.27 or later:
+
+```bash
+go install github.com/zriyox/memrc/cmd/memrc@latest
+memrc setup
+memrc link claude    # or codex, or gemini
+```
+
+To disconnect:
+
+```bash
+memrc unlink claude
+```
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Claude Code] <--> M[(memrc<br>local database)]
+  B[Codex] <--> M
+  C[Gemini] <--> M
+```
+
+1. **A session starts.** A hook gives the AI the memory titles for the current project. With 5,000 memories saved, this stays under 4,000 tokens.
+2. **The AI works.** It reads the memories that apply, or searches all projects.
+3. **Something gets decided.** The AI saves it, following the memrc skill.
+4. **A key shows up.** memrc encrypts it and later passes it to the commands that need it.
+
+## Supported tools
+
+| Tool | Status | Files changed |
+|---|---|---|
+| Claude Code | Supported | `settings.json`, `CLAUDE.md` and `skills/memrc` in `~/.claude` |
+| Codex | Supported | `config.toml`, `hooks.json`, `AGENTS.md` and `skills/memrc` in `~/.codex` |
+| Gemini CLI | Supported | `settings.json`, `GEMINI.md` and `skills/memrc` in `~/.gemini` |
+| Antigravity | Experimental | `config/hooks.json`, `GEMINI.md` and `config/skills/memrc` in `~/.gemini` |
+
+memrc only appends to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`. Existing content is not modified.
+
+## Privacy and security
+
+- **Local storage.** Memories and keys are kept in `~/.memrc/memrc.db`. No account is needed, and memrc uploads nothing. The app asks GitHub for new versions once a day, which can be switched off under Connections.
+- **No background processes.** Nothing keeps running after you close the window.
+- **Encryption.** Keys are encrypted with AES-256-GCM. The master key is stored separately in `~/.config/memrc/key`, readable only by you.
+- **Scope.** Encryption protects a leaked database file. It does not protect against someone logged in to your account.
+
+> [!IMPORTANT]
+> Memories the AI reads become part of the conversation and are sent to its provider. The same goes for keys pasted into a chat, so replace those.
+
+## FAQ
+
+<details>
+<summary>What happens to the memories my AI already has?</summary>
+
+They stay where they are. Connecting a tool turns off its built-in memory and leaves the files alone. Disconnecting turns it back on.
+</details>
+
+<details>
+<summary>Does it work with AI chats in the browser?</summary>
+
+No. memrc works with tools that run on your computer, not with claude.ai, chatgpt.com or gemini.google.com.
+</details>
+
+<details>
+<summary>Is there a Windows or Linux version?</summary>
+
+Windows is in beta. Linux is not supported yet.
+</details>
+
+<details>
+<summary>How do I update it?</summary>
+
+When a new version is out, an update button appears at the bottom left of the app. It downloads the update, checks its signature and restarts. Nothing is updated without your confirmation.
+</details>
+
+<details>
+<summary>How do I uninstall it?</summary>
+
+Switch everything off under Connections, then delete `memrc.app`, or uninstall it in Settings on Windows. To remove your data as well, delete `~/.memrc` and `~/.config/memrc`.
+</details>
+
+## Build from source
+
+Requires Go 1.27, Node.js 22 and pnpm.
+
+```bash
+git clone https://github.com/zriyox/memrc.git
+cd memrc
+scripts/build-app.sh
+```
+
+The app is built to `dist/memrc.app`.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read the [contributing guide](CONTRIBUTING.md) first. For security issues, see the [security policy](SECURITY.md).
+
+## Star history
+
+<a href="https://star-history.com/#zriyox/memrc&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=zriyox/memrc&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=zriyox/memrc&type=Date" width="640" alt="Star History">
+  </picture>
+</a>
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,19 @@
+name: Bug
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out real memories, chats and keys. 请不要贴真实的记忆、聊天和密钥。
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: And what you expected instead. }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: How to make it happen again }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Versions, placeholder: "memrc 0.1.0, Codex 0.173, macOS 27" }
+    validations: { required: true }

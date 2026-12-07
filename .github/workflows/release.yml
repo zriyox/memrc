@@ -1,0 +1,44 @@
+name: release
+on:
+  push: { tags: ['v*'] }
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - uses: pnpm/action-setup@v6
+        with: { version: 10 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: app/frontend/pnpm-lock.yaml }
+      - name: Make sure it can be released
+        env:
+          SIGN_KEY: ${{ secrets.MEMRC_SIGN_KEY }}
+        run: |
+          [ -n "$SIGN_KEY" ] || { echo "::error::The MEMRC_SIGN_KEY secret is missing, so nobody could update to this."; exit 1; }
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md says nothing about ${GITHUB_REF_NAME#v}."; exit 1; }
+      - run: go test ./...
+      - name: Build, pack and sign
+        env:
+          SIGN_KEY: ${{ secrets.MEMRC_SIGN_KEY }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          brew install --quiet makensis
+          sign() { printf '%s' "$SIGN_KEY" | go run scripts/sign.go "$version" "$1"; }
+          for arch in arm64 amd64; do
+            ARCH=$arch VERSION=$version scripts/build-app.sh
+            scripts/pack-mac.sh "dist/memrc-macos-${arch/amd64/x64}.dmg"
+            ARCH=$arch VERSION=$version scripts/build-windows.sh
+          done
+          for f in dist/*.dmg dist/*-setup.exe; do sign "$f"; done
+          (cd dist && shasum -a 256 *.dmg *-setup.exe > SHA256SUMS)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag dist/*.dmg dist/*-setup.exe dist/*.sig dist/SHA256SUMS --title "memrc ${GITHUB_REF_NAME#v}" --notes-file notes.md
