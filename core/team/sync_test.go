@@ -2,6 +2,7 @@ package team
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -363,5 +364,38 @@ func TestAddresses(t *testing.T) {
 		if got != want || (err == nil) != (want.URL != "") {
 			t.Errorf("%q: %+v %v", line, got, err)
 		}
+	}
+}
+
+func TestSharingNeverMovesAMemoryToAnotherProject(t *testing.T) {
+	w, _, ann, _, a, _ := pair(t)
+	here := ann.in(a)
+	other := ann.in(w.code("blog", "git@gitea.example.com:acme/blog.git"))
+	theirs := ann.adds(other, "the blog deploys on Fridays", "")
+	if _, err := ann.Share(ctx, theirs.ID, here.ID, a, false); !errors.Is(err, ErrElsewhere) {
+		t.Fatalf("sharing another project's memory from here: %v", err)
+	}
+	if got := ann.get(theirs.ID); got.ProjectID != other.ID {
+		t.Fatalf("it was moved to %q", got.ProjectID)
+	}
+	wide, err := ann.mem.Add(ctx, memory.Draft{Title: "answer briefly", Global: true}, memory.AddMode{ForceNew: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ann.Share(ctx, wide.Memory.ID, here.ID, a, false); !errors.Is(err, ErrElsewhere) {
+		t.Fatalf("sharing what's for every project with one: %v", err)
+	}
+	if got := ann.get(wide.Memory.ID); got.ProjectID != "" {
+		t.Fatalf("it's no longer for every project: %q", got.ProjectID)
+	}
+	if all, _ := ann.All(ctx); len(all) != 0 {
+		t.Fatalf("something got shared: %v", all)
+	}
+	// With the whole team, what's for every project can go as it is.
+	if _, err := ann.Share(ctx, wide.Memory.ID, here.ID, a, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := ann.get(wide.Memory.ID); got.ProjectID != "" {
+		t.Fatalf("%q", got.ProjectID)
 	}
 }
