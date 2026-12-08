@@ -2,7 +2,9 @@ package team
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +35,7 @@ func TestWatchingIsFast(t *testing.T) {
 }
 
 func TestHearingOfNewNamesAndWhoIsOnline(t *testing.T) {
-	_, _, ann, bob, a, b := pair(t)
+	_, h, ann, bob, a, b := pair(t)
 	m := ann.shares(ann.in(a), "shared")
 	ann.syncs()
 	bob.syncs()
@@ -60,6 +62,15 @@ func TestHearingOfNewNamesAndWhoIsOnline(t *testing.T) {
 	ra, _ := ann.Of(ctx, ann.in(a).ID)
 	rb, _ := bob.Of(ctx, bob.in(b).ID)
 	me, _ := ann.Me(ctx, ra.TeamID)
+	// Ann hasn't been heard from for a while, so she isn't here. Bob learns that with the next thing he hears.
+	d, err := sql.Open("sqlite", filepath.Join(h.dir, "team.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Exec(`UPDATE member SET seen_at = seen_at - 600000 WHERE id = ?`, me); err != nil {
+		t.Fatal(err)
+	}
 	if err := bob.Ask(ctx, rb.TeamID, "PUT", "/v1/members/"+me, map[string]string{"note": "Annie"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +81,20 @@ func TestHearingOfNewNamesAndWhoIsOnline(t *testing.T) {
 	here, leave := context.WithCancel(ctx)
 	go ann.Watch(here, func() {})
 	heard("online")
+	// Closing her window doesn't make her gone: her AI was here a moment ago.
 	leave()
-	heard("offline")
+	select {
+	case <-told:
+		t.Error("bob heard she left, the moment her window closed")
+	case <-time.After(time.Second):
+	}
+	var all []Member
+	if err := bob.Ask(ctx, rb.TeamID, "GET", "/v1/members", nil, &all); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range all {
+		if x.ID == me && !x.Online {
+			t.Errorf("she should still count as here: %+v", x)
+		}
+	}
 }

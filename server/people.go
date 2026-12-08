@@ -47,9 +47,11 @@ func (s *Server) listMembers(r *http.Request, _ member) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Someone's here if their window is open, or if their AI talked to us just
+	// now: most of the time people work with the window closed.
 	online := s.hub.online()
 	for i := range all {
-		all[i].Online = online[all[i].ID]
+		all[i].Online = online[all[i].ID] || now()-all[i].Seen < hereFor
 	}
 	return all, nil
 }
