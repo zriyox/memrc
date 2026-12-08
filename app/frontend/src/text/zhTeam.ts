@@ -1,7 +1,16 @@
 // 团队、密钥页的文案。
 export const zhTeam = {
   team: '团队',
-  everyProject: '所有项目',
+  everyProject: '整个团队',
+  everyProjectNote: '所有仓库都适用',
+  teamDocs: '团队文档',
+  teamDocsNote: '同事写的说明：接口、规范、流程',
+  teamMap: '代码地图',
+  teamMapNote: '每块代码在哪、谁管什么，AI 改完会更新',
+  teamKeys: '团队密钥',
+  teamKeysNote: '这个仓库大家共用的密钥',
+  teamNotes: '团队记忆',
+  teamNotesNote: 'AI 记下的约定和坑，同事的 AI 也看得到',
   teamDown: '连不上',
   peopleOnline: '{n} 人在线',
   searchTeam: '搜文档和记忆',

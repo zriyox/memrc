@@ -32,7 +32,7 @@ const editing = shallowRef<TeamDoc | null>(null)
 const searchBox = useTemplateRef('searchBox')
 const icons: Record<string, string> = {
   doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', note: 'M5 8h14v12H5zM7 5h10M9 2.5h6M9 13h6', key: 'M12 15.5a4 4 0 11-8 0 4 4 0 018 0zM11 12.5L19.5 4M16 7.5l3 3',
-  ssh: 'M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h3', db: 'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0', plus: 'M12 5v14M5 12h14', link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  repo: 'M3.5 6.5h6l2 2.5h9v10h-17z', ssh: 'M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h3', db: 'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0', plus: 'M12 5v14M5 12h14', link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
 }
 
 const teams = useLoad(() => api.teams())
@@ -42,6 +42,17 @@ const online = computed(() => (teams.data.value ?? []).flatMap((x) => x.members)
 const trouble = computed(() => (teams.data.value ?? []).find((x) => x.trouble)?.trouble ?? '')
 
 const at = (sort: Sort, project: string, id: string) => `${sort}/${project}/${id}`
+
+// A repository is a folder of its own: with a dozen of them open at once, nothing
+// can be found. The one being read is open, the others when asked.
+const repoKey = (project: string) => `repo:${project || '*'}`
+const size = (s: Shelf) => s.docs.length + s.memories.length + s.keys.length + s.maps.length
+const opened = (s: Shelf) => book.folders.includes(repoKey(s.project))
+// "What it is: the rest" reads better on two lines than cut off on one.
+function halves(title: string): [string, string] {
+  const m = /^(.{2,}?)[：:]\s*(\S.*)$/.exec(title)
+  return m ? [m[1]!, m[2]!] : [title, '']
+}
 const name = (s: Shelf) => s.name || t('everyProject')
 
 // Everything there is to open, in order.
@@ -88,7 +99,15 @@ async function show(where: string): Promise<void> {
     else say(explain(codeOf(e)))
   }
 }
-watch(() => book.open, (where) => where && void show(where), { immediate: true })
+watch(
+  () => book.open,
+  (where) => {
+    if (!where) return
+    if (where !== 'bind') unfold(book, repoKey(where.split('/')[1] ?? ''))
+    void show(where)
+  },
+  { immediate: true },
+)
 watch(version, () => book.open && void show(book.open))
 
 // The first thing there is, or where to get started.
@@ -97,7 +116,13 @@ function first(): void {
   visit(book, lines.value[0]?.at ?? 'bind')
 }
 watch([shelves.data, teams.data], ([s, x]) => s && x?.length && first())
-watch(all, (now) => now.forEach((s) => book.down[`seen/${s.project}`] === undefined && ((book.down[`seen/${s.project}`] = 1), unfold(book, s.project || '*'))), { immediate: true })
+// The first time the page is seen, the first repository with something in it is open.
+watch(all, (now) => {
+  if (book.down['seen/repos'] !== undefined || !now.length) return
+  book.down['seen/repos'] = 1
+  const first = now.find(size)
+  if (first && !book.folders.some((f) => f.startsWith('repo:'))) unfold(book, repoKey(first.project))
+}, { immediate: true })
 
 async function refresh(): Promise<void> {
   await Promise.all([teams.reload(), shelves.reload()])
@@ -134,7 +159,7 @@ const where = computed(() => {
   const x = shown.value
   if (!x || x.sort === 'bind') return t('team')
   const s = all.value.find((y) => y.project === x.at.split('/')[1])
-  const part = x.sort === 'doc' ? (x.doc.map ? t('codeMap') : t('docs')) : x.sort === 'note' ? t('memories') : t('keys')
+  const part = x.sort === 'doc' ? (x.doc.map ? t('teamMap') : t('teamDocs')) : x.sort === 'note' ? t('teamNotes') : t('teamKeys')
   return `${s ? name(s) : ''} / ${part}`
 })
 const projects = computed(() => all.value.filter((s) => s.project))
@@ -164,21 +189,26 @@ const teamOf = (id: string): Team | undefined => teams.data.value?.find((x) => x
         </template>
       </template>
       <template v-for="s in all" v-else :key="s.project">
-        <h2>{{ name(s) }}</h2>
-        <BookItem v-for="x in s.docs" :key="x.id" :title="x.title" :tip="x.title" :icon="icons.doc" :now="at('doc', s.project, x.id) === book.open" @click="visit(book, at('doc', s.project, x.id))" />
-        <template v-if="s.memories.length">
-          <BookItem :title="t('memories')" :icon="icons.note" :open="book.folders.includes(s.project || '*')" :count="s.memories.length" @click="fold(book, s.project || '*')" />
-          <template v-if="book.folders.includes(s.project || '*')">
-            <BookItem v-for="x in s.memories" :key="x.id" :title="x.title" :tip="x.title" :now="at('note', s.project, x.id) === book.open" @click="visit(book, at('note', s.project, x.id))" />
+        <BookItem class="repo" :class="{ none: !size(s) }" :title="name(s)" :note="s.project ? '' : t('everyProjectNote')" :icon="icons.repo" :open="size(s) ? opened(s) : undefined" :count="size(s)" :disabled="!size(s)" @click="fold(book, repoKey(s.project))" />
+        <template v-if="size(s) && opened(s)">
+          <template v-if="s.docs.length">
+            <h2>{{ t('teamDocs') }}<small>{{ t('teamDocsNote') }}</small></h2>
+            <BookItem v-for="x in s.docs" :key="x.id" :title="halves(x.title)[0]" :note="halves(x.title)[1]" :tip="x.title" :icon="icons.doc" :now="at('doc', s.project, x.id) === book.open" @click="visit(book, at('doc', s.project, x.id))" />
           </template>
-        </template>
-        <template v-if="s.keys.length">
-          <h2>{{ name(s) }} · {{ t('keys') }}</h2>
-          <BookItem v-for="x in s.keys" :key="x.id" :title="x.title" :tip="x.title" :icon="icons[x.kind] ?? icons.key" :now="at('key', s.project, x.id) === book.open" @click="visit(book, at('key', s.project, x.id))" />
-        </template>
-        <template v-if="s.maps.length">
-          <h2>{{ name(s) }} · {{ t('codeMap') }}</h2>
-          <BookItem v-for="x in s.maps" :key="x.id" :class="{ stale: x.stale }" :title="x.title" :tip="x.title" :icon="icons.doc" :now="at('doc', s.project, x.id) === book.open" @click="visit(book, at('doc', s.project, x.id))" />
+          <template v-if="s.maps.length">
+            <h2>{{ t('teamMap') }}<small>{{ t('teamMapNote') }}</small></h2>
+            <BookItem v-for="x in s.maps" :key="x.id" :class="{ stale: x.stale }" :title="halves(x.title)[0]" :note="halves(x.title)[1]" :tip="x.title" :icon="icons.doc" :now="at('doc', s.project, x.id) === book.open" @click="visit(book, at('doc', s.project, x.id))" />
+          </template>
+          <template v-if="s.keys.length">
+            <h2>{{ t('teamKeys') }}<small>{{ t('teamKeysNote') }}</small></h2>
+            <BookItem v-for="x in s.keys" :key="x.id" :title="x.title" :tip="x.title" :icon="icons[x.kind] ?? icons.key" :now="at('key', s.project, x.id) === book.open" @click="visit(book, at('key', s.project, x.id))" />
+          </template>
+          <template v-if="s.memories.length">
+            <BookItem class="notes" :title="t('teamNotes')" :note="t('teamNotesNote')" :icon="icons.note" :open="book.folders.includes(s.project || '*')" :count="s.memories.length" @click="fold(book, s.project || '*')" />
+            <template v-if="book.folders.includes(s.project || '*')">
+              <BookItem v-for="x in s.memories" :key="x.id" :title="x.title" :tip="x.title" :now="at('note', s.project, x.id) === book.open" @click="visit(book, at('note', s.project, x.id))" />
+            </template>
+          </template>
         </template>
       </template>
     </template>

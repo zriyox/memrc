@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A line in the contents: something to open, or a folder if open is given.
-withDefaults(defineProps<{ title: string; icon?: string; now?: boolean; open?: boolean; count?: number; tip?: string }>(), { open: undefined })
+// note is what else there is to say about it, on a line of its own.
+withDefaults(defineProps<{ title: string; note?: string; icon?: string; now?: boolean; open?: boolean; count?: number; tip?: string }>(), { open: undefined })
 
 function step(e: KeyboardEvent, by: number): void {
-  const all = [...(e.currentTarget as HTMLElement).closest('.items')!.querySelectorAll<HTMLElement>('.it')]
+  const all = [...((e.currentTarget as HTMLElement).closest('.items, .ends')?.querySelectorAll<HTMLElement>('.it') ?? [])]
   all[all.indexOf(e.currentTarget as HTMLElement) + by]?.focus()
 }
 </script>
@@ -14,7 +15,7 @@ function step(e: KeyboardEvent, by: number): void {
     @keydown.down.prevent="step($event, 1)" @keydown.up.prevent="step($event, -1)"
   >
     <svg v-if="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icon" /></svg>
-    <span>{{ title }}</span>
+    <span>{{ title }}<em v-if="note">{{ note }}</em></span>
     <small v-if="count !== undefined">{{ count }}</small>
     <svg v-if="open !== undefined" class="turn" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1l4 4-4 4" /></svg>
   </button>

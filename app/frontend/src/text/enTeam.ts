@@ -1,7 +1,16 @@
 // What the team and key pages say.
 export const enTeam = {
   team: 'Team',
-  everyProject: 'Every project',
+  everyProject: 'The whole team',
+  everyProjectNote: 'For every repository',
+  teamDocs: 'Team docs',
+  teamDocsNote: 'What colleagues wrote: APIs, rules, how-tos',
+  teamMap: 'Code map',
+  teamMapNote: 'Where each part of the code is. AIs keep it current',
+  teamKeys: 'Team keys',
+  teamKeysNote: 'Keys this repository shares',
+  teamNotes: 'Team memories',
+  teamNotesNote: 'What AIs noted, for colleagues’ AIs too',
   teamDown: 'Offline',
   peopleOnline: '{n} online',
   searchTeam: 'Search the team',
