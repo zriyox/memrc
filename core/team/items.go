@@ -12,6 +12,7 @@ import (
 
 	"github.com/zriyox/memrc/internal/home"
 	"github.com/zriyox/memrc/internal/teamapi"
+	"github.com/zriyox/memrc/internal/text"
 	"github.com/zriyox/memrc/internal/vault"
 )
 
@@ -91,6 +92,14 @@ func (s *Service) pushItems(ctx context.Context, c *teamapi.Client, t Team, proo
 			continue
 		}
 		var no *teamapi.Error
+		if errors.As(err, &no) && no.Code == "changed" && (x.Kind == teamapi.KindDoc || x.Kind == teamapi.KindMap) {
+			// Someone saved that page first. Theirs is the page now; ours is
+			// kept beside it, for a person to put the two together.
+			if err := s.db.Tx(ctx, func(tx *sql.Tx) error { return keepBeside(ctx, tx, x, t) }); err != nil {
+				return err
+			}
+			continue
+		}
 		if errors.As(err, &no) && (no.Code == "secret" || no.Code == "personal" || no.Code == "bad" || no.Code == "changed") {
 			got, err = x.Item, nil // it won't ever be accepted; keep it to ourselves
 		}
@@ -103,6 +112,27 @@ func (s *Service) pushItems(ctx context.Context, c *teamapi.Client, t Team, proo
 		}
 	}
 	return nil
+}
+
+// keepBeside turns a page that lost to someone else's into one of its own, to
+// be sent like any new one. The page it was for is no longer waiting, so the
+// next thing heard from the server is what it says.
+func keepBeside(ctx context.Context, tx *sql.Tx, x Item, t Team) error {
+	var d teamapi.Doc
+	if err := json.Unmarshal(x.Data, &d); err != nil {
+		return err
+	}
+	d.Title = text.Clip(d.Title, 60) + " (mine, saved while someone else changed it)"
+	copied, err := wrap(teamapi.Item{Kind: x.Kind}, Repo{TeamID: x.TeamID, ID: x.Repo}, d)
+	if err != nil {
+		return err
+	}
+	copied.Author, copied.At = t.MemberID, time.Now().UnixMilli()
+	if err := saveItem(ctx, tx, Item{copied, x.TeamID}, true); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE team_item SET pending = 0, rev = 0 WHERE id = ?`, x.ID)
+	return err
 }
 
 // Identity is how others lock something for this computer, in a team.

@@ -93,3 +93,45 @@ func TestPagesThatStayHere(t *testing.T) {
 		t.Errorf("%+v", all)
 	}
 }
+
+func TestAPageSomeoneElseChangedFirstIsNotLost(t *testing.T) {
+	_, _, ann, bob, a, b := pair(t)
+	r, _ := ann.Of(ctx, ann.in(a).ID)
+	rb, _ := bob.Of(ctx, bob.in(b).ID)
+	if err := ann.Write(ctx, r, Page{Title: "Deploy", Body: "the first way"}, a); err != nil {
+		t.Fatal(err)
+	}
+	ann.syncs()
+	bob.syncs()
+	// Both write it again before either hears of the other.
+	if err := bob.Write(ctx, rb, Page{Title: "Deploy", Body: "bob's way, written offline"}, b); err != nil {
+		t.Fatal(err)
+	}
+	if err := ann.Write(ctx, r, Page{Title: "Deploy", Body: "ann's way"}, a); err != nil {
+		t.Fatal(err)
+	}
+	ann.syncs()
+	bob.syncs()
+	bob.syncs()
+	ann.syncs()
+	for who, p := range map[string]person{"ann": ann, "bob": bob} {
+		rp := r
+		if who == "bob" {
+			rp = rb
+		}
+		all, err := p.Docs(ctx, rp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		said := map[string]string{}
+		for _, d := range all {
+			said[d.Body] = d.Title
+		}
+		if said["ann's way"] != "Deploy" {
+			t.Errorf("%s: the page should say what was saved first: %v", who, said)
+		}
+		if kept := said["bob's way, written offline"]; kept == "" || kept == "Deploy" {
+			t.Errorf("%s: what bob wrote should be kept beside it: %v", who, said)
+		}
+	}
+}
