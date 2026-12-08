@@ -15,6 +15,7 @@ export interface MemoryRow {
   state: string
   pinned: boolean
   at: number
+  team?: boolean // colleagues have it too
 }
 
 export interface MemoryFull extends MemoryRow {
@@ -43,6 +44,7 @@ export interface EventRow {
   actor: string
   note: string
   undo: 'yes' | 'later' | 'done' | 'no'
+  team?: boolean
 }
 
 export interface KeyRow {
@@ -222,6 +224,7 @@ export interface TeamDoc {
   rev: number
   stale: '' | 'stale' | 'absent'
   commit: string
+  branch?: string
 }
 
 export interface TeamNote extends MemoryFull {
@@ -229,6 +232,7 @@ export interface TeamNote extends MemoryFull {
   mine: boolean
   stale: '' | 'stale' | 'absent'
   commit: string
+  branch?: string
   wrote: string
 }
 

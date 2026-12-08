@@ -110,6 +110,10 @@ func (a *API) Home() (homeView, error) {
 			return v, err
 		}
 		v.Latest = memoryRows(latest, names)
+		shared := teamHas(ctx, app)
+		for i := range v.Latest {
+			v.Latest[i].Team = shared[v.Latest[i].ID]
+		}
 		stats, err := app.Memories.Stats(ctx)
 		if err != nil {
 			return v, err
@@ -146,6 +150,10 @@ func (a *API) Memories(q, scope, cursor string) (page[memoryRow], error) {
 			return page[memoryRow]{}, err
 		}
 		p := page[memoryRow]{Items: memoryRows(all[:min(len(all), pageSize)], names)}
+		shared := teamHas(ctx, app)
+		for i := range p.Items {
+			p.Items[i].Team = shared[p.Items[i].ID]
+		}
 		if len(all) > pageSize {
 			p.Next = strconv.Itoa(from + pageSize)
 		}
@@ -176,6 +184,10 @@ func (a *API) Find(q string) (found[foundRow], error) {
 		names, err := projectNames(ctx, app)
 		for _, f := range all[:min(len(all), pageSize)] {
 			out.Items = append(out.Items, foundRow{rowForMemory(f.Memory, names), f.View})
+		}
+		shared := teamHas(ctx, app)
+		for i := range out.Items {
+			out.Items[i].Team = shared[out.Items[i].ID]
 		}
 		out.Total = len(all)
 		return out, err
@@ -277,11 +289,13 @@ func (a *API) Events(cursor string) (page[eventRow], error) {
 			return p, err
 		}
 		p.Items = []eventRow{}
+		shared := teamHas(ctx, app)
 		for _, e := range events {
 			r, err := rowForEvent(ctx, app, e, names)
 			if err != nil {
 				return p, err
 			}
+			r.Team = e.MemoryID != "" && shared[e.MemoryID]
 			p.Items = append(p.Items, r)
 		}
 		if len(events) == pageSize {

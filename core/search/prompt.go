@@ -16,12 +16,13 @@ import (
 // nothing saved, and a memory beside the point does more harm than none, so
 // only a title that shares rare enough words with it counts.
 const (
-	promptShortest = 4   // characters; "ok" and "go on" bring nothing to mind
-	promptLooks    = 8   // how many hits are weighed
-	promptHits     = 3   // how many are told
-	promptSure     = 6.0 // how rare the words a title shares must add up to
-	promptPointed  = 3.0 // or this, when the title has half of what was said
-	promptSnippet  = 60  // characters of where it was found
+	promptShortest = 4    // characters; "ok" and "go on" bring nothing to mind
+	promptLooks    = 8    // how many hits are weighed
+	promptHits     = 3    // how many are told
+	promptSure     = 6.0  // how rare the words a title shares must add up to
+	promptPointed  = 3.0  // or this, when the title has half of what was said
+	promptPart     = 0.15 // and how much of the title that has to be
+	promptSnippet  = 60   // characters of where it was found
 )
 
 // Recalled is a memory, and the bit of it that fits.
@@ -122,13 +123,15 @@ func (s *Service) weigher(ctx context.Context, said string) (*weigher, error) {
 // fits says whether a memory's title is about what was said. Either the words
 // they share are rare enough together, or the title has most of what was said
 // and something rare among it: a short question is all there is to go by.
+// And the words they share have to be a fair part of the title: a long title
+// shares a few words with almost anything.
 // Only the title: a summary is longer, and more of it is there by chance. What
 // this misses, the agent can still search for.
 func (w *weigher) fits(ctx context.Context, title string) (bool, error) {
-	sum, shared := 0.0, 0
+	sum, all, shared := 0.0, 0.0, 0
 	seen := map[string]bool{}
 	for _, t := range text.Tokens(title) {
-		if !w.said[t] || seen[t] || glue(t) || filler[t] {
+		if seen[t] || glue(t) || filler[t] {
 			continue
 		}
 		seen[t] = true
@@ -136,8 +139,14 @@ func (w *weigher) fits(ctx context.Context, title string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		sum += r
-		shared++
+		all += r
+		if w.said[t] {
+			sum += r
+			shared++
+		}
+	}
+	if all == 0 || sum < promptPart*all {
+		return false, nil
 	}
 	return sum >= promptSure || sum >= promptPointed && shared > 0 && shared*2 >= w.words, nil
 }

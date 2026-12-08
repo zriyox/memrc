@@ -147,3 +147,23 @@ func TestWordsEverySentenceHasMeanNothing(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestALongTitleSharesAFewWordsWithAnything(t *testing.T) {
+	s, m := setup(t)
+	for i := range 60 {
+		save(t, m, memory.Draft{Title: fmt.Sprintf("别的事 %d", i), Global: true})
+	}
+	long := save(t, m, memory.Draft{Title: "wa1 wb1 说明：wc1 wd1 we1 wf1 wg1 wh1 wi1 wj1 wk1 wl1 wm1 wn1 wo1", Global: true})
+	short := save(t, m, memory.Draft{Title: "xa2 xb2 的约定", Global: true})
+	// Two rare words of fifteen: enough to weigh a lot, and still beside the point.
+	if got := recall(t, s, "先看一下 wa1 wb1 再说别的"); got != "" {
+		t.Errorf("a long title came up: %q", got)
+	}
+	if got := recall(t, s, "先看一下 xa2 xb2 再说别的"); !strings.HasPrefix(got, short.Title) {
+		t.Errorf("a short one didn't: %q", got)
+	}
+	// Most of it, and it's about that after all.
+	if got := recall(t, s, "wa1 wb1 wc1 wd1 we1 wf1 wg1 wh1 怎么回事"); !strings.HasPrefix(got, long.Title) {
+		t.Errorf("most of a long title: %q", got)
+	}
+}

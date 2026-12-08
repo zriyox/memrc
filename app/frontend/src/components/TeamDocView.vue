@@ -31,6 +31,6 @@ async function remove(): Promise<void> {
     <button class="btn" type="button" @click="emit('edit', doc)">{{ t('edit') }}</button>
     <button class="btn" type="button" @click="remove">{{ t('archive') }}</button>
   </div>
-  <StaleNote :stale="doc.stale" :commit="doc.commit" />
+  <StaleNote :stale="doc.stale" :commit="doc.commit" :branch="doc.branch" />
   <article class="sheet"><MarkdownText :text="doc.body" /></article>
 </template>

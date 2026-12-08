@@ -25,7 +25,7 @@ const titles: [string, string, string, string, number][] = [
 ]
 
 let memories: MemoryFull[] = titles.map(([title, body, project, kind, days], i) => ({
-  id: `m-${i}`, ref: `m${i + 1}`, title, summary: '', body, project, projectId: project, kind, state: 'live', pinned: i === 3,
+  id: `m-${i}`, ref: `m${i + 1}`, title, summary: '', body, project, projectId: project, kind, state: 'live', pinned: i === 3, team: new URLSearchParams(location.search).has('team') && i % 3 === 0,
   at: now - days * day, quote: i === 1 ? pick('always pnpm please', '以后都用 pnpm 啊') : '', agent: i % 2 ? 'codex' : 'claude', rev: '1', readOnly: false, home: 'web-shop',
 }))
 

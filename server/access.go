@@ -26,6 +26,7 @@ const (
 	triesWindow    = time.Minute
 	triesKept      = 10_000 // addresses
 	seenEvery      = int64(time.Minute / time.Millisecond)
+	hereFor        = int64(5 * time.Minute / time.Millisecond) // how long after their last word someone counts as here
 )
 
 // carrierRange is for networks behind a provider's own router. VPNs use it, too.

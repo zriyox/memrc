@@ -110,6 +110,10 @@ kbd { font: 500 12px/1 var(--mono); background: var(--card); border: 1px solid v
 .row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .r { flex: none; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row.dated { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; }
+.row.dated.did { grid-template-columns: 52px auto minmax(0, 1fr) auto; }
+.row.dated .what { display: inline-flex; align-items: center; gap: 5px; color: var(--mid); font-size: 12px; white-space: nowrap; }
+.row.dated .what.used { color: var(--accent); }
+.row.dated .what svg, .row.dated .what img { width: 13px; height: 13px; }
 .row[aria-pressed='true'] .t { color: var(--accent); font-weight: 600; }
 .kt { display: block; width: 100%; padding: 12px 0 14px; border-bottom: 1px solid var(--line); }
 .kt b { font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -376,6 +380,7 @@ input, textarea { transition: border-color 0.15s; }
 @media (max-width: 1040px) {
   .two { grid-template-columns: minmax(0, 1fr) 270px; gap: 40px; }
   .row.dated { grid-template-columns: 52px minmax(0, 1fr); }
+  .row.dated.did { grid-template-columns: 52px auto minmax(0, 1fr); }
   .row.dated .r { display: none; }
   .page { padding-right: 36px; padding-left: 40px; }
 }

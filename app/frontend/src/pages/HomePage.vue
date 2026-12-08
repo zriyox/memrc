@@ -7,11 +7,20 @@ import KeyWay from '../components/KeyWay.vue'
 import PixelArt from '../components/PixelArt.vue'
 import StateNote from '../components/StateNote.vue'
 import { useLoad } from '../composables/useLoad'
-import { clock, t, type Key } from '../composables/useText'
+import { computed } from 'vue'
+import { clock, t, who, type Key } from '../composables/useText'
 import { finding, go } from '../composables/useUi'
 import type { AgentState } from '../api/types'
 
 const { data, error, slow, reload } = useLoad(() => api.home())
+// What happened lately: what was saved, and what an AI went and read.
+const uses = useLoad(() => api.uses())
+const lately = computed(() => {
+  const saved = (data.value?.latest ?? []).map((m) => ({ key: `s${m.id}`, at: m.at, memory: m.id, title: m.title, project: m.project, team: !!m.team, agent: '', used: false }))
+  const shared = new Set(saved.filter((m) => m.team).map((m) => m.memory))
+  const used = (uses.data.value ?? []).filter((u) => u.agent).map((u) => ({ key: `u${u.memory}${u.agent}${u.at}`, at: u.at, memory: u.memory, title: u.title, project: u.project, team: shared.has(u.memory), agent: u.agent, used: true }))
+  return [...saved, ...used].sort((a, b) => b.at - a.at).slice(0, 8)
+})
 const stateWord: Record<AgentState, Key> = { missing: 'off', off: 'off', waiting: 'waiting', on: 'on', error: 'error' }
 </script>
 
@@ -24,13 +33,16 @@ const stateWord: Record<AgentState, Key> = { missing: 'off', off: 'off', waiting
   <template v-else>
     <div class="two">
       <section>
-        <div class="hd mono"><h2>{{ t('latest') }}</h2><button type="button" @click="go('memories')">{{ t('toAll') }}</button></div>
+        <div class="hd mono"><h2>{{ t('latest') }}</h2><button type="button" @click="go('activity')">{{ t('toAll') }}</button></div>
         <template v-if="!data.latest.length">
           <p class="empty">{{ t('firstTime') }}</p>
           <button class="btn" type="button" @click="go('connections')">{{ t('goConnect') }}</button>
         </template>
-        <button v-for="m in data.latest" :key="m.id" class="row dated" type="button" @click="go('memories', { memory: m.id })">
-          <span class="mono">{{ clock(m.at) }}</span><span class="t">{{ m.title }}</span><span class="r mono">{{ m.project || t('global') }}</span>
+        <button v-for="x in lately" :key="x.key" class="row dated did" type="button" @click="go('memories', { memory: x.memory })">
+          <span class="mono">{{ clock(x.at) }}</span>
+          <span class="what" :class="{ used: x.used }"><AgentIcon v-if="x.used" :id="x.agent" />{{ x.used ? t('homeUsed', { who: who(x.agent) }) : t('homeSaved') }}</span>
+          <span class="t">{{ x.title }}</span>
+          <span class="r mono"><i v-if="x.team" class="tm">{{ t('teamMark') }}</i>{{ x.project || t('global') }}</span>
         </button>
       </section>
       <section>

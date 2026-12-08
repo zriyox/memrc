@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/zriyox/memrc/internal/run"
 )
 
 var (
@@ -21,7 +23,8 @@ var (
 )
 
 func git(ctx context.Context, dir string, input []byte, args ...string) (string, error) {
-	c := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	// The app has no console of its own, and Windows would open one for git.
+	c := run.Hidden(exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...))
 	// Variables a hook of git's own might have set would point it elsewhere.
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(v, "GIT_") {
@@ -58,6 +61,16 @@ func FirstCommit(ctx context.Context, dir string) (string, error) {
 // Name is who git thinks the user is.
 func Name(ctx context.Context, dir string) string {
 	out, _ := git(ctx, dir, nil, "config", "user.name")
+	return strings.TrimSpace(out)
+}
+
+// Branch is the name of the branch that's checked out, empty if it's none of
+// them: a commit by itself, or no repository.
+func Branch(ctx context.Context, dir string) string {
+	out, err := git(ctx, dir, nil, "symbolic-ref", "--short", "-q", "HEAD")
+	if err != nil {
+		return ""
+	}
 	return strings.TrimSpace(out)
 }
 

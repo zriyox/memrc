@@ -15,7 +15,9 @@ export const zh = {
 
   seek: '找哪件事？',
   tagline: '一份长期记忆，所有 Agent 共用。密钥从哪来、到哪去，也都有数。',
-  latest: '最近记住的',
+  latest: '最近状态',
+  homeSaved: '记住了',
+  homeUsed: '{who} 用到',
   keyWent: '密钥去向',
   all: '全部',
   toAll: '全部 →',

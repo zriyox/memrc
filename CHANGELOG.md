@@ -2,6 +2,30 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.1
+
+- Team documents show their tables, with headings of different sizes. Wide tables use the whole page.
+- The team's contents fold by repository, then by docs, code map, keys and memories. What's for the whole team, whatever the repository, comes first.
+- The home page says what happened lately: what was saved, and which AI read what.
+- Memories the team shares are marked on the home page, in the activity list, in the memories list and in search.
+- Pages use the room a wide window gives them.
+- On Windows, no console window pops up any more while the app works with a team.
+- A colleague whose AI was just in touch counts as here, even with the window closed. Needs memrc-server 0.2.1.
+- A memory with a long title no longer comes up just because it shares a few words with what you said.
+- "Your code doesn't have this change" now names the branch you're on.
+
+### 中文
+
+- 团队文档里的表格能正常显示了，各级标题大小分明。宽表格会用到整页的宽度。
+- 团队目录按仓库折叠，里面再分文档、代码地图、密钥、记忆。不分仓库、全团队都看得到的「团队全局记忆」排在最上面。
+- 首页改成「最近状态」：刚记住了什么，哪个 AI 用到了哪条。
+- 共享给团队的记忆，在首页、动态、记忆列表和搜索里都有「团队」标记。
+- 窗口拉宽，页面会跟着用上多出来的地方。
+- Windows 上，客户端处理团队相关的事时不再弹黑窗口。
+- 同事的 AI 刚来过，就算他在线，窗口关着也一样。需要 memrc-server 0.2.1。
+- 标题很长的记忆，不会再因为碰巧对上几个词就被提醒。
+- 「你的代码里没有这个改动」会写明你现在在哪个分支。
+
 ## 0.2.0
 
 - Memories read like documents: contents on the left, the text on the right.

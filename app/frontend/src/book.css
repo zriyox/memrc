@@ -1,7 +1,8 @@
 /* Pages with contents on the left. Nothing in here moves by itself: opening
    something replaces the text and leaves the rest alone. */
 .win:has(.page.book) .art { opacity: 0.12; }
-.page.book { padding: 0; display: grid; grid-template-columns: 244px minmax(0, 1fr); overflow: hidden; }
+/* The contents get wider with the window, up to a point: titles are long. */
+.page.book { padding: 0; display: grid; grid-template-columns: clamp(244px, 23vw, 340px) minmax(0, 1fr); overflow: hidden; }
 .page.book > *, .page.book .tree *, .page.book .paper * { animation: none; }
 .tree { display: flex; flex-direction: column; min-height: 0; padding: 46px 10px 16px 14px; border-right: 1px solid var(--line); }
 .tree h1 { padding: 0 8px; font-size: 20px; font-weight: 300; line-height: 1.3; }
@@ -29,7 +30,7 @@
 .it:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .tree .more { margin: 4px 0 8px 32px; font-size: 13px; }
 .tree .ends { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
-.paper { padding: 46px 40px 60px 48px; outline: 0; }
+.paper { padding: 46px 40px 60px 48px; outline: 0; container-type: inline-size; }
 .crumb { display: flex; align-items: center; gap: 4px; min-height: 20px; font-size: 12.5px; color: var(--mid); }
 .back { flex: none; width: 20px; height: 20px; margin-left: -6px; color: var(--mid); }
 .back:not(:disabled):hover { color: var(--accent); }
@@ -40,7 +41,7 @@
 .by .btn { padding: 4px 13px; color: var(--ink); }
 .paper > .by { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .paper > .small { margin-top: 12px; }
-.sheet { max-width: 660px; padding-top: 12px; font-size: 15px; line-height: 1.8; -webkit-user-select: text; user-select: text; cursor: auto; }
+.sheet { max-width: 720px; padding-top: 12px; font-size: 15px; line-height: 1.8; -webkit-user-select: text; user-select: text; cursor: auto; }
 .sheet .md { gap: 10px; }
 .sheet .md-heading { margin: 16px 0 0; font-size: 18px; line-height: 1.45; }
 .sheet .md-item { grid-template-columns: 20px minmax(0, 1fr); }
@@ -54,3 +55,42 @@
   .page.book { grid-template-columns: 216px minmax(0, 1fr); padding: 0; }
   .paper { padding-inline: 32px 24px; }
 }
+
+/* Documents people wrote for each other: headings of three sizes, tables, lines. */
+.sheet .md-heading.h1 { margin-top: 22px; font-size: 21px; }
+.sheet .md-heading.h2 { margin-top: 20px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 18px; }
+.sheet .md-heading.h3 { font-size: 16px; }
+.sheet .md-heading.h4, .sheet .md-heading.h5, .sheet .md-heading.h6 { margin-top: 10px; font-size: 14.5px; color: var(--mid); }
+.md hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
+/* Text keeps to a width that reads well. A table takes what it needs of the
+   whole page, and scrolls sideways only when even that isn't enough. */
+.md-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.sheet .md-table { width: max-content; min-width: 100%; max-width: calc(100cqw - 88px); }
+/* Columns share the page by what's in them. Words stay whole: a table that
+   doesn't fit scrolls sideways instead. */
+.md-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.6; }
+.md-table th, .md-table td { padding: 7px 12px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; white-space: pre-line; overflow-wrap: break-word; word-break: normal; }
+.md-table td:first-child { min-width: 96px; }
+.md-table td code { white-space: pre-wrap; overflow-wrap: break-word; }
+.md-table th { border-top: 0; background: var(--card); color: var(--mid); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
+.md-table td + td, .md-table th + th { border-left: 1px solid var(--line); }
+.md-table tbody tr:hover { background: var(--card); }
+
+/* A repository in the team's contents, and what else a title says. */
+.it.repo { margin-top: 6px; font-weight: 600; }
+.it.repo.none { color: var(--mid); font-weight: 400; cursor: default; }
+.it.repo.none:hover { background: none; }
+.it span em { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mid); font: 400 12px/1.45 var(--sans); }
+.tree .items > .it.repo ~ h2 { margin: 10px 0 2px; padding-left: 32px; font-size: 12px; color: var(--ink); }
+.tree .items > h2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mid); font: 400 11px/1.5 var(--sans); }
+.it.notes { margin-top: 6px; }
+.sheet .md > :not(.md-table) { max-width: 720px; }
+
+/* A repository, the sorts of things it has if there are several, and the
+   things. Each step in is a small one. */
+.it.sec { padding-left: 20px; }
+.it.sec span { color: var(--mid); font-size: 12.5px; font-weight: 500; }
+.it.leaf { padding-left: 32px; }
+.it.only { padding-left: 20px; }
+.it.leaf svg, .it.only svg { width: 13px; height: 13px; }
+.it.repo.whole { margin-bottom: 4px; }

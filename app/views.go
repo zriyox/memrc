@@ -38,6 +38,7 @@ type memoryRow struct {
 	State     string `json:"state"`
 	Pinned    bool   `json:"pinned"`
 	At        int64  `json:"at"`
+	Team      bool   `json:"team"` // colleagues have it too
 }
 
 type memoryFull struct {
@@ -76,6 +77,7 @@ type eventRow struct {
 	Actor   string `json:"actor"`
 	Note    string `json:"note"`
 	Undo    string `json:"undo"` // yes, later, done or no
+	Team    bool   `json:"team"` // it's about a memory colleagues have too
 }
 
 type keyRow struct {
@@ -160,7 +162,21 @@ func projectRows(ctx context.Context, app *core.App) ([]projectRow, error) {
 }
 
 func rowForMemory(m memory.Memory, names map[string]string) memoryRow {
-	return memoryRow{m.ID, m.Ref(), m.Title, names[m.ProjectID], m.ProjectID, m.Kind, m.State, m.Pinned, m.UpdatedAt}
+	return memoryRow{m.ID, m.Ref(), m.Title, names[m.ProjectID], m.ProjectID, m.Kind, m.State, m.Pinned, m.UpdatedAt, false}
+}
+
+// teamHas says which memories the team shares. Not knowing is no reason to
+// show nothing, so trouble just means no marks.
+func teamHas(ctx context.Context, app *core.App) map[string]bool {
+	out := map[string]bool{}
+	all, err := app.Team.All(ctx)
+	if err != nil {
+		return out
+	}
+	for id := range all {
+		out[id] = true
+	}
+	return out
 }
 
 func memoryRows(all []memory.Memory, names map[string]string) []memoryRow {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -218,8 +219,10 @@ func TestStrangersAreTurnedAway(t *testing.T) {
 		no.want(403, "POST", "/v1/join", teamapi.Join{Name: "x", Password: "wrong"})
 	}
 	no.want(429, "POST", "/v1/join", teamapi.Join{Name: "x", Password: "correct horse"})
-	for addr, ok := range map[string]bool{"192.168.1.5:1": true, "10.20.30.40:1": true, "127.0.0.1:1": true, "100.100.1.1:1": true, "[::1]:1": true,
-		"8.8.8.8:1": false, "[2001:4860::1]:1": false, "[::ffff:8.8.8.8]:1": false, "nonsense": false} {
+	for addr, ok := range map[string]bool{
+		"192.168.1.5:1": true, "10.20.30.40:1": true, "127.0.0.1:1": true, "100.100.1.1:1": true, "[::1]:1": true,
+		"8.8.8.8:1": false, "[2001:4860::1]:1": false, "[::ffff:8.8.8.8]:1": false, "nonsense": false,
+	} {
 		r := httptest.NewRequest("GET", "/v1/hello", nil)
 		r.RemoteAddr = addr
 		r.Header.Set("X-Forwarded-For", "127.0.0.1")
@@ -402,4 +405,34 @@ func TestAFolderNearby(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
+}
+
+func TestSomeoneWhoseAIJustTalkedToUsIsHere(t *testing.T) {
+	tm := start(t, Options{})
+	ann, bob := tm.join("Ann"), tm.join("Bob")
+	here := func() map[string]bool {
+		var all []teamapi.Member
+		if code := ann.ask("GET", "/v1/members", nil, &all); code != 200 {
+			t.Fatal(code)
+		}
+		out := map[string]bool{}
+		for _, m := range all {
+			out[m.Name] = m.Online
+		}
+		return out
+	}
+	// Bob's window is closed: nobody is watching for him. His AI was just here, though.
+	if got := here(); !got["Bob"] {
+		t.Fatalf("he was here a moment ago: %v", got)
+	}
+	long := now() - int64(10*time.Minute/time.Millisecond)
+	if err := tm.s.tx(context.Background(), func(tx *sql.Tx) error {
+		_, err := tx.Exec(`UPDATE member SET seen_at = ? WHERE id = ?`, long, bob.id)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := here(); got["Bob"] || !got["Ann"] {
+		t.Fatalf("ten minutes without a word: %v", got)
+	}
 }
