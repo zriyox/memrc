@@ -2,6 +2,14 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.3
+
+- A search shows eight results instead of five, and says so when more matched, with the command that shows them. The one that was wanted is often just past the first few.
+
+### 中文
+
+- 搜索默认显示 8 条（原来 5 条）；后面还有匹配的时候会提示，并给出查看剩下的命令。要找的那条常常就排在前几条之后。
+
 ## 0.2.2
 
 - Repositories the team shares come in by themselves: when you join, when the app starts, and every ten minutes after. A session that brings one in gets the time it needs, on Windows too.
