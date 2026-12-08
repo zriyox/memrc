@@ -16,6 +16,9 @@ import (
 const (
 	// teamLimit is the longest an agent has to wait for the team's server.
 	teamLimit = 300 * time.Millisecond
+	// adoptLimit is for the one time a repository is brought in: git has to be
+	// asked twice and the server twice, which on Windows alone takes a while.
+	adoptLimit = 600 * time.Millisecond
 	// labelLimit is how long comparing memories with the code may take.
 	labelLimit = 150 * time.Millisecond
 	// newsLines is how much news an agent gets at once.
@@ -48,11 +51,21 @@ func (a *App) CatchUp(ctx context.Context, p *project.Project) error {
 	if err := a.collect(ctx); err != nil {
 		return err
 	}
+	if p != nil {
+		// Bringing a repository in happens once, and everything else waits on
+		// it, so it gets time of its own: as much as leaves room for the rest.
+		limit := adoptLimit
+		if end, ok := ctx.Deadline(); ok {
+			limit = min(limit, time.Until(end)-teamLimit-50*time.Millisecond)
+		}
+		if limit > 0 {
+			actx, stop := context.WithTimeout(ctx, limit)
+			err = a.Team.Adopt(actx, *p)
+			stop()
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, teamLimit)
 	defer cancel()
-	if p != nil {
-		err = a.Team.Adopt(ctx, *p)
-	}
 	_, syncErr := a.Team.Sync(ctx)
 	if p != nil && syncErr == nil {
 		if r, e := a.Team.Of(ctx, p.ID); e == nil {

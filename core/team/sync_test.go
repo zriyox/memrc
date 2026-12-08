@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/zriyox/memrc/core/memory"
+	"github.com/zriyox/memrc/core/project"
 	"github.com/zriyox/memrc/internal/teamapi"
 	"github.com/zriyox/memrc/server"
 )
@@ -463,5 +464,34 @@ func TestWhatTheServerCallsAThingCannotPointAtAPrivateMemory(t *testing.T) {
 	all, _ := ann.Conflicts(ctx)
 	if got := ann.get(private.ID); got.Title != "only mine" && (len(all) != 1 || all[0].Mine.Title != "only mine") {
 		t.Fatalf("overwritten without a trace: %+v, set aside %+v", got, all)
+	}
+}
+
+func TestEverythingTheTeamSharesComesInWithoutASession(t *testing.T) {
+	w := newWorld(t)
+	h := w.host()
+	ann, bob := w.person("ann"), w.person("bob")
+	a := w.code("shop", gitea)
+	b := w.clone(a, "shop", gitea)
+	mine := w.code("notes", "git@gitea.example.com:bob/notes.git")
+	ann.binds(ann.joins(h), a)
+	ann.shares(ann.in(a), "prices are in cents")
+	// Bob joins and picks nothing. His computer knows both folders.
+	bob.joins(h)
+	all := []project.Project{bob.in(b), bob.in(mine)}
+	n, err := bob.AdoptAll(ctx, all)
+	if err != nil || n != 1 {
+		t.Fatalf("brought in %d: %v", n, err)
+	}
+	if _, err := bob.Of(ctx, all[0].ID); err != nil {
+		t.Fatalf("the one the team shares: %v", err)
+	}
+	if _, err := bob.Of(ctx, all[1].ID); !errors.Is(err, ErrNone) {
+		t.Fatalf("his own stays his own: %v", err)
+	}
+	bob.syncs()
+	bob.want("prices are in cents")
+	if n, err := bob.AdoptAll(ctx, all); err != nil || n != 0 {
+		t.Fatalf("again: %d %v", n, err)
 	}
 }

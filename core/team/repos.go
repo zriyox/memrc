@@ -176,6 +176,56 @@ func (s *Service) Adopt(ctx context.Context, p project.Project) error {
 	return nil
 }
 
+// AdoptAll is Adopt for every project there is, asking each team once. It
+// doesn't depend on an agent starting a session there in time, and it says how
+// many it brought in. One project's trouble is no reason to skip the others.
+func (s *Service) AdoptAll(ctx context.Context, all []project.Project) (int, error) {
+	teams, err := s.Teams(ctx)
+	if err != nil || len(teams) == 0 {
+		return 0, err
+	}
+	var loose []project.Project
+	for _, p := range all {
+		if p.ID == "" || p.Root == "" {
+			continue
+		}
+		if _, err := s.Of(ctx, p.ID); errors.Is(err, ErrNone) {
+			loose = append(loose, p)
+		}
+	}
+	n := 0
+	var problems []error
+	for _, t := range teams {
+		if t.resting() || len(loose) == 0 {
+			continue
+		}
+		found, err := s.Choices(ctx, func(in teamapi.Known) (out teamapi.KnownRepos, err error) {
+			if len(in.IDs) == 0 {
+				return out, nil
+			}
+			return out, s.Ask(ctx, t.ID, "POST", "/v1/known", in, &out)
+		}, loose)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		var rest []project.Project
+		for _, c := range found {
+			if !c.Known {
+				rest = append(rest, c.Project)
+				continue
+			}
+			if err := s.Bind(ctx, t.ID, c.Project); err != nil {
+				problems = append(problems, err)
+				continue
+			}
+			n++
+		}
+		loose = rest
+	}
+	return n, errors.Join(problems...)
+}
+
 // prune notices repositories that aren't on this computer any more.
 func (s *Service) prune(ctx context.Context) error {
 	all, err := s.Repos(ctx)

@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zriyox/memrc/core"
@@ -41,7 +42,9 @@ type API struct {
 	stopFolder context.CancelFunc // and looking through a folder
 
 	found update.Release // the newest version there is
-	quit  func()
+
+	adopted atomic.Int64 // when shared repositories were last looked for
+	quit    func()
 }
 
 // open returns memrc's data, opening it the first time. If the file was swapped
