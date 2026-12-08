@@ -272,8 +272,9 @@ func (a *API) Uses() ([]useRow, error) {
 	return with(a, func(ctx context.Context, app *core.App) ([]useRow, error) {
 		all, err := app.Memories.Uses(ctx, pageSize)
 		out := []useRow{}
+		shared := teamHas(ctx, app)
 		for _, u := range all {
-			out = append(out, useRow{u.MemoryID, u.Title, u.Agent, u.Project, u.Times, u.At})
+			out = append(out, useRow{u.MemoryID, u.Title, u.Agent, u.Project, u.Times, u.At, shared[u.MemoryID]})
 		}
 		return out, err
 	})

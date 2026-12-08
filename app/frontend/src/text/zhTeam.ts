@@ -27,6 +27,7 @@ export const zhTeam = {
   codeMissing: '你现在这个分支的代码里还没有这个改动，它可能在别的分支上',
   codeMissingOn: '你现在在 {branch} 分支，这里还没有这个改动，它可能在别的分支上',
   teamMark: '团队',
+  teamMarkTip: '这条共享给团队了，同事的 AI 也看得到',
   needTitle: '写个标题',
   markdownHint: '可以用 Markdown',
   unshare: '不共享了',

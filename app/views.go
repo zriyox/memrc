@@ -65,6 +65,7 @@ type useRow struct {
 	Project string `json:"project"`
 	Times   int64  `json:"times"`
 	At      int64  `json:"at"`
+	Team    bool   `json:"team"` // colleagues have that memory too
 }
 
 type eventRow struct {
@@ -201,7 +202,9 @@ func fullMemory(ctx context.Context, app *core.App, id string) (memoryFull, erro
 		return memoryFull{}, err
 	}
 	home, err := app.Memories.CameFrom(ctx, m.ID)
-	return memoryFull{rowForMemory(m, names), m.Summary, m.Body, m.Quote, m.Agent, m.Rev(), managed, home}, err
+	row := rowForMemory(m, names)
+	row.Team = teamHas(ctx, app)[m.ID]
+	return memoryFull{row, m.Summary, m.Body, m.Quote, m.Agent, m.Rev(), managed, home}, err
 }
 
 func rowForEvent(ctx context.Context, app *core.App, e event.Event, names map[string]string) (eventRow, error) {

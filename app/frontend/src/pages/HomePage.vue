@@ -17,8 +17,7 @@ const { data, error, slow, reload } = useLoad(() => api.home())
 const uses = useLoad(() => api.uses())
 const lately = computed(() => {
   const saved = (data.value?.latest ?? []).map((m) => ({ key: `s${m.id}`, at: m.at, memory: m.id, title: m.title, project: m.project, team: !!m.team, agent: '', used: false }))
-  const shared = new Set(saved.filter((m) => m.team).map((m) => m.memory))
-  const used = (uses.data.value ?? []).filter((u) => u.agent).map((u) => ({ key: `u${u.memory}${u.agent}${u.at}`, at: u.at, memory: u.memory, title: u.title, project: u.project, team: shared.has(u.memory), agent: u.agent, used: true }))
+  const used = (uses.data.value ?? []).filter((u) => u.agent).map((u) => ({ key: `u${u.memory}${u.agent}${u.at}`, at: u.at, memory: u.memory, title: u.title, project: u.project, team: !!u.team, agent: u.agent, used: true }))
   return [...saved, ...used].sort((a, b) => b.at - a.at).slice(0, 8)
 })
 const stateWord: Record<AgentState, Key> = { missing: 'off', off: 'off', waiting: 'waiting', on: 'on', error: 'error' }

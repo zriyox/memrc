@@ -147,6 +147,7 @@ export interface UseRow {
   project: string
   times: number
   at: number
+  team?: boolean // colleagues have that memory too
 }
 
 export interface Member {

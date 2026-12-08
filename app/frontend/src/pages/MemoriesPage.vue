@@ -204,7 +204,7 @@ const about = (m: MemoryFull) => [kinds[m.kind] ? t(kinds[m.kind]!) : m.kind, da
       </div>
       <h2>{{ picked.title }}</h2>
       <div class="by">
-        <span>{{ about(picked) }}</span><span class="sp" />
+        <span>{{ about(picked) }}</span><i v-if="picked.team" class="tm" :data-tip="t('teamMarkTip')">{{ t('teamMark') }}</i><span class="sp" />
         <button class="btn" type="button" :disabled="picked.readOnly" @click="editing = true">{{ t('edit') }}</button>
         <button v-if="picked.projectId || picked.home" class="btn" type="button" @click="move(picked)">{{ picked.projectId ? t('makeGlobal') : t('backToProject') }}</button>
         <button v-if="!picked.projectId" class="btn" type="button" @click="change(() => api.pin(picked!.id, !picked!.pinned), picked.pinned ? t('unpinned') : t('pinned'))">{{ picked.pinned ? t('unpin') : t('pin') }}</button>
