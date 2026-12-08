@@ -2,6 +2,7 @@ package team
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -397,5 +398,70 @@ func TestSharingNeverMovesAMemoryToAnotherProject(t *testing.T) {
 	}
 	if got := ann.get(wide.Memory.ID); got.ProjectID != "" {
 		t.Fatalf("%q", got.ProjectID)
+	}
+}
+
+func TestSharingAgainDoesNotOverwriteWhatWasChangedMeanwhile(t *testing.T) {
+	_, _, ann, bob, a, _ := pair(t)
+	pr := ann.in(a)
+	m := ann.shares(pr, "prices are in cents")
+	bob.syncs()
+	r, _ := ann.Of(ctx, pr.ID)
+	// She stops sharing the project, changes her memory, and shares it again.
+	if err := ann.Unbind(ctx, pr.ID); err != nil {
+		t.Fatal(err)
+	}
+	mine := ann.get(m.ID)
+	if _, err := ann.mem.Edit(ctx, m.ID, mine.Rev(), "prices are in euros", "since May", "you"); err != nil {
+		t.Fatal(err)
+	}
+	ann.binds(Team{ID: r.TeamID}, a)
+	ann.syncs()
+	ann.syncs()
+	all, err := ann.Conflicts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ann.get(m.ID)
+	kept := got.Title == "prices are in euros"
+	for _, c := range all {
+		kept = kept || c.MemoryID == m.ID && c.Mine.Title == "prices are in euros"
+	}
+	if !kept {
+		t.Fatalf("what she wrote is gone: now %q, set aside %+v", got.Title, all)
+	}
+}
+
+func TestWhatTheServerCallsAThingCannotPointAtAPrivateMemory(t *testing.T) {
+	_, _, ann, _, a, _ := pair(t)
+	pr := ann.in(a)
+	private := ann.adds(pr, "only mine", "nobody's business")
+	r, _ := ann.Of(ctx, pr.ID)
+	tm := Team{ID: r.TeamID}
+	data := []byte(`{"title":"taken over","body":"by a server that lies"}`)
+	for _, id := range []string{private.Ref(), "m1", "not-an-id"} {
+		err := ann.db.Tx(ctx, func(tx *sql.Tx) error {
+			return takeOne(ctx, tx, tm, teamapi.Item{ID: id, Repo: r.ID, Kind: teamapi.KindMemory, Rev: 5, Data: data}, pr.ID, "someone")
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+	}
+	if got := ann.get(private.ID); got.Title != "only mine" || got.Body != "nobody's business" {
+		t.Fatalf("it was overwritten: %+v", got)
+	}
+	if all, _ := ann.All(ctx); len(all) != 0 {
+		t.Fatalf("and shared: %v", all)
+	}
+	// By its real ID it's still hers: what she wrote is set aside, not lost.
+	err := ann.db.Tx(ctx, func(tx *sql.Tx) error {
+		return takeOne(ctx, tx, tm, teamapi.Item{ID: private.ID, Repo: r.ID, Kind: teamapi.KindMemory, Rev: 5, Data: data}, pr.ID, "someone")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := ann.Conflicts(ctx)
+	if got := ann.get(private.ID); got.Title != "only mine" && (len(all) != 1 || all[0].Mine.Title != "only mine") {
+		t.Fatalf("overwritten without a trace: %+v, set aside %+v", got, all)
 	}
 }
