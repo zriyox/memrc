@@ -25,7 +25,8 @@ These protect people's data. No task is a reason to break one.
 | `internal/vault` | Encryption. |
 | `internal/claudefs` | Claude's memory files. Nothing else touches them. |
 | `internal/confedit` | Agent settings files. Nothing else touches them. |
-| `internal/update` | New versions of the app. Nothing else goes online. |
+| `internal/update` | New versions of the app. |
+| `internal/teamapi` | Talking to a team's server. Apart from this and `internal/update`, nothing goes online. |
 | `internal/zstd` | Go's own zstd decoder, copied. Leave it alone. |
 | `skills` | What agents are told about memrc. |
 

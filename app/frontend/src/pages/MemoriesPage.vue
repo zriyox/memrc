@@ -1,100 +1,139 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { api } from '../api'
-import type { MemoryFull, MemoryRow } from '../api/types'
+import type { FoundRow, MemoryFull, MemoryRow, Page } from '../api/types'
+import BookItem from '../components/BookItem.vue'
+import BookLayout from '../components/BookLayout.vue'
 import EditMemoryDialog from '../components/EditMemoryDialog.vue'
+import FoundItem from '../components/FoundItem.vue'
 import MarkdownText from '../components/MarkdownText.vue'
-import PickOne from '../components/PickOne.vue'
 import StateNote from '../components/StateNote.vue'
+import { back, books, fold, unfold, visit } from '../composables/useBook'
+import { useLight } from '../composables/useLight'
 import { useLoad, version } from '../composables/useLoad'
 import { codeOf, day, explain, t, type Key } from '../composables/useText'
 import { attempt, nav, say } from '../composables/useUi'
 
-const q = ref('')
-const scope = ref('')
-const items = shallowRef<MemoryRow[]>([])
-const next = ref('')
+const book = books.memories
 const picked = shallowRef<MemoryFull | null>(null)
 const editing = ref(false)
 const searchBox = useTemplateRef('searchBox')
+const box = 'M4 7.5h6l1.5-2H20v13H4z'
 
 const projects = useLoad(() => api.projects())
-const list = useLoad(
-  () => api.memories(q.value.trim(), scope.value, ''),
-  () => editing.value,
-)
-// Not in the fetch itself: answers can come back in the wrong order.
-watch(list.data, (page) => {
-  items.value = page?.items ?? []
-  next.value = page?.next ?? ''
-})
+const folders = computed(() => [{ id: 'global', name: t('global'), count: globals.value }, ...(projects.data.value ?? []).filter((p) => p.count)].filter((f) => f.id !== 'global' || globals.value !== 0))
 
-async function more(): Promise<void> {
-  const page = await attempt(() => api.memories(q.value.trim(), scope.value, next.value))
-  if (!page) return
-  items.value = [...items.value, ...page.items]
-  next.value = page.next
+// What's in the unfolded folders, a hundred at a time.
+const lists = reactive<Record<string, Page<MemoryRow>>>({})
+const globals = computed(() => lists.global?.items.length)
+
+async function fill(folder: string): Promise<void> {
+  const had = lists[folder]?.items.length ?? 0
+  const all = await attempt(() => api.memories('', folder, ''))
+  if (!all) return
+  while (all.items.length < had && all.next) {
+    const more = await attempt(() => api.memories('', folder, all.next))
+    if (!more) break
+    all.items.push(...more.items)
+    all.next = more.next
+  }
+  lists[folder] = all
 }
 
-const scopes = computed(() => [
-  { value: '', text: t('all') },
-  { value: 'global', text: t('global') },
-  ...(projects.data.value ?? []).map((p) => ({ value: p.id, text: p.name, note: String(p.count) })),
-])
+async function more(folder: string): Promise<void> {
+  const list = lists[folder]!
+  const page = await attempt(() => api.memories('', folder, list.next))
+  if (page) lists[folder] = { items: [...list.items, ...page.items], next: page.next }
+}
+
+// What was found, and the words it was found by: those in the box may be newer.
+const hits = useLoad(
+  async () => {
+    const q = book.q.trim()
+    return q ? { q, ...(await api.find(q)) } : { q, items: (await api.memories('', '', '')).items as FoundRow[], total: 0 }
+  },
+  () => editing.value,
+)
+let timer = 0
+watch(
+  () => book.q,
+  () => {
+    clearTimeout(timer)
+    timer = window.setTimeout(hits.reload, 30)
+  },
+)
 
 function clear(): void {
-  q.value = ''
+  book.q = ''
   searchBox.value?.focus()
 }
 
-let timer = 0
-watch(q, () => {
-  clearTimeout(timer)
-  timer = window.setTimeout(list.reload, 30)
-})
-watch(scope, list.reload)
+watch(() => book.folders, (now, was) => now.filter((f) => !was?.includes(f)).forEach((f) => void fill(f)), { immediate: true })
+void fill('global')
 
-async function pick(id: string): Promise<void> {
-  if (picked.value?.id !== id) await show(id)
-}
-
+// Showing something takes a moment. If another was picked meanwhile, that wins.
 async function show(id: string): Promise<void> {
   try {
-    picked.value = await api.memory(id)
+    const m = await api.memory(id)
+    if (book.open === id) picked.value = m
   } catch (e) {
+    if (book.open !== id) return
     picked.value = null
+    book.open = ''
     if (codeOf(e) !== 'gone') say(explain(codeOf(e)))
   }
 }
+watch(() => book.open, (id) => id && void show(id), { immediate: true })
 
-// Show something as soon as there's something to show.
-watch(items, (all) => {
-  if (nav.memory) {
-    void show(nav.memory)
-    nav.memory = ''
-  } else if (all[0] && !all.some((m) => m.id === picked.value?.id)) {
-    void show(all[0].id)
-  } else if (!all.length) {
-    picked.value = null
-  }
+// What was searched for lights up in the text, whether that was here or elsewhere.
+const came = shallowRef<{ id: string; words: string[] }>({ id: '', words: [] })
+const sought = computed(() => {
+  const id = picked.value?.id ?? ''
+  if (hits.data.value?.q) return hits.data.value.items.find((m) => m.id === id)?.words ?? []
+  return came.value.id === id ? came.value.words : []
 })
+useLight(() => picked.value?.id ?? '', () => sought.value)
+
+const partial = computed(() => hits.data.value?.items.findIndex((m) => !m.all) ?? -1)
+
+// Coming from elsewhere, with one to show.
 watch(
   () => nav.memory,
-  (id) => {
+  async (id) => {
     if (!id) return
     nav.memory = ''
-    void pick(id)
+    book.q = ''
+    came.value = { id, words: nav.words }
+    visit(book, id)
+    const m = await attempt(() => api.memory(id))
+    if (m) unfold(book, m.projectId || 'global')
   },
+  { immediate: true },
 )
-watch(version, () => {
-  if (picked.value && !editing.value) void show(picked.value.id)
+
+// The first time, the newest one.
+watch(hits.data, (found) => {
+  const first = found?.items[0]
+  if (book.open || found?.q || !first) return
+  visit(book, first.id)
+  unfold(book, first.projectId || 'global')
 })
+watch(version, () => {
+  if (editing.value) return
+  void fill('global')
+  for (const f of book.folders) if (f !== 'global') void fill(f)
+  if (book.open) void show(book.open)
+})
+
+async function refresh(): Promise<void> {
+  await Promise.all([hits.reload(), projects.reload(), ...book.folders.map(fill)])
+}
 
 function saved(m: MemoryFull): void {
   picked.value = m
   editing.value = false
   say(t('saved'))
-  void list.reload()
+  void refresh()
 }
 
 async function change(fn: () => Promise<void>, done: string): Promise<void> {
@@ -104,8 +143,8 @@ async function change(fn: () => Promise<void>, done: string): Promise<void> {
   })
   if (!ok) return
   say(done)
-  if (picked.value) await show(picked.value.id)
-  await list.reload()
+  await refresh()
+  if (book.open) await show(book.open)
 }
 
 const move = (m: MemoryFull) =>
@@ -113,51 +152,75 @@ const move = (m: MemoryFull) =>
     ? change(() => api.setScope(m.id, 'global'), t('isGlobal'))
     : change(() => api.setScope(m.id, m.home), t('isLocal', { p: projects.data.value?.find((p) => p.id === m.home)?.name ?? m.home }))
 
-const kinds: Record<string, Key> = { feedback: 'kindFeedback', project: 'kindProject', reference: 'kindReference', user: 'kindUser' }
-const about = (m: MemoryFull) => [m.project || t('global'), kinds[m.kind] ? t(kinds[m.kind]!) : m.kind, day(m.at)].join(' · ')
-
-function arrow(e: KeyboardEvent, by: number): void {
-  const to = e.currentTarget as HTMLElement
-  ;((by > 0 ? to.nextElementSibling : to.previousElementSibling) as HTMLElement | null)?.focus()
+// Put one away, and the one below it comes up.
+async function putAway(m: MemoryFull): Promise<void> {
+  const all = hits.data.value?.q ? (hits.data.value?.items ?? []) : (lists[m.projectId || 'global']?.items ?? [])
+  const at = all.findIndex((x) => x.id === m.id)
+  const next = all[at + 1] ?? all[at - 1]
+  await change(() => api.archiveMemory(m.id), t('archived'))
+  book.past = book.past.filter((id) => id !== m.id)
+  book.open = next?.id ?? ''
+  if (!book.open) picked.value = null
 }
+
+// What's in a project the team shares can be shared, once.
+const shelves = useLoad(() => api.shelves())
+const canShare = (m: MemoryFull) => m.kind !== 'user' && !!shelves.data.value?.some((s) => s.project && s.project === m.projectId && !s.memories.some((x) => x.id === m.id))
+
+const kinds: Record<string, Key> = { feedback: 'kindFeedback', project: 'kindProject', reference: 'kindReference', user: 'kindUser' }
+const about = (m: MemoryFull) => [kinds[m.kind] ? t(kinds[m.kind]!) : m.kind, day(m.at)].join(' · ')
 </script>
 
 <template>
-  <h1>{{ t('memories') }}</h1>
-  <div class="bar">
-    <div class="searchbox">
-      <input ref="searchBox" v-model="q" role="searchbox" spellcheck="false" :placeholder="t('searchHint')" :aria-label="t('search')" />
-      <button v-if="q" class="x" type="button" :aria-label="t('clear')" @click="clear">×</button>
-    </div>
-    <PickOne v-model="scope" :label="t('project')" :options="scopes" />
-  </div>
-  <div class="split">
-    <div class="list">
-      <StateNote v-if="list.error.value || !list.data.value" :error="list.error.value" :slow="list.slow.value" @retry="list.reload" />
-      <StateNote v-else-if="!items.length" :empty="scope === 'global' && !q ? t('noGlobal') : t('noMatch')" />
-      <template v-else>
-        <button v-for="m in items" :key="m.id" class="row" type="button" :aria-pressed="m.id === picked?.id" :data-tip="m.title" @click="pick(m.id)" @keydown.down.prevent="arrow($event, 1)" @keydown.up.prevent="arrow($event, -1)">
-          <span class="t">{{ m.title }}</span><span class="r mono">{{ scope ? day(m.at) : m.project || t('global') }}</span>
-        </button>
-        <button v-if="next" class="text more" type="button" @click="more">{{ t('more') }}</button>
+  <BookLayout :book="book" :page="picked?.id ?? ''">
+    <template #top>
+      <h1>{{ t('memories') }}</h1>
+      <div class="searchbox">
+        <input ref="searchBox" v-model="book.q" role="searchbox" spellcheck="false" :placeholder="t('searchHint')" :aria-label="t('search')" />
+        <button v-if="book.q" class="x" type="button" :aria-label="t('clear')" @click="clear">×</button>
+      </div>
+    </template>
+    <template #side>
+      <StateNote v-if="hits.error.value || !hits.data.value" :error="hits.error.value" :slow="hits.slow.value" @retry="refresh" />
+      <template v-else-if="hits.data.value.q">
+        <StateNote v-if="!hits.data.value.items.length" :empty="t('noMatch')" />
+        <template v-for="(m, i) in hits.data.value.items" :key="m.id">
+          <h2 v-if="i === partial">{{ t('foundPart') }}</h2>
+          <FoundItem :why="m" :now="m.id === book.open" @click="visit(book, m.id)" />
+        </template>
       </template>
-    </div>
-    <aside v-if="picked" :key="picked.id" class="pane">
-      <div class="mono">{{ about(picked) }}</div>
+      <template v-for="f in folders" v-else :key="f.id">
+        <BookItem :title="f.name" :icon="box" :open="book.folders.includes(f.id)" :count="f.count" @click="fold(book, f.id)" />
+        <template v-if="book.folders.includes(f.id)">
+          <BookItem v-for="m in lists[f.id]?.items" :key="m.id" :title="m.title" :tip="m.title" :now="m.id === book.open" @click="visit(book, m.id)" />
+          <button v-if="lists[f.id]?.next" class="text more" type="button" @click="more(f.id)">{{ t('more') }}</button>
+        </template>
+      </template>
+    </template>
+    <template v-if="picked">
+      <div class="crumb">
+        <button class="back" type="button" :disabled="!book.past.length" :aria-label="t('goBack')" :data-tip="t('goBack')" @click="back(book)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6" /></svg></button>
+        {{ picked.project || t('global') }}
+      </div>
       <h2>{{ picked.title }}</h2>
-      <div class="acts">
+      <div class="by">
+        <span>{{ about(picked) }}</span><span class="sp" />
         <button class="btn" type="button" :disabled="picked.readOnly" @click="editing = true">{{ t('edit') }}</button>
         <button v-if="picked.projectId || picked.home" class="btn" type="button" @click="move(picked)">{{ picked.projectId ? t('makeGlobal') : t('backToProject') }}</button>
         <button v-if="!picked.projectId" class="btn" type="button" @click="change(() => api.pin(picked!.id, !picked!.pinned), picked.pinned ? t('unpinned') : t('pinned'))">{{ picked.pinned ? t('unpin') : t('pin') }}</button>
-        <button class="btn" type="button" @click="change(() => api.archiveMemory(picked!.id), t('archived'))">{{ t('archive') }}</button>
+        <button v-if="canShare(picked)" class="btn" type="button" @click="change(() => api.shareMemory(picked!.id, true), t('sharedNote'))">{{ t('shareNote') }}</button>
+        <button class="btn" type="button" @click="putAway(picked)">{{ t('archive') }}</button>
       </div>
       <p v-if="picked.readOnly" class="dim small">{{ t('claudeOwns') }}</p>
-      <div class="words">
+      <article class="sheet">
         <p v-if="picked.summary && picked.summary !== picked.title" class="dim">{{ picked.summary }}</p>
         <MarkdownText v-if="picked.body && picked.body !== picked.summary" :text="picked.body" />
-        <blockquote v-if="picked.quote">{{ picked.quote }}</blockquote>
-      </div>
-    </aside>
-  </div>
+        <template v-if="picked.quote">
+          <h3>{{ t('quoteField') }}</h3>
+          <blockquote>{{ picked.quote }}</blockquote>
+        </template>
+      </article>
+    </template>
+  </BookLayout>
   <EditMemoryDialog v-if="editing && picked" :m="picked" @close="editing = false" @saved="saved" />
 </template>

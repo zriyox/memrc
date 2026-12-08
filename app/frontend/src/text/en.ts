@@ -1,7 +1,9 @@
+import { enTeam } from './enTeam.ts'
 import type { zh } from './zh'
 
 // Written for English readers, not translated line by line.
 export const en: Record<keyof typeof zh, string> = {
+  ...enTeam,
   nav: 'Main',
   home: 'Home',
   memories: 'Memories',
@@ -35,7 +37,6 @@ export const en: Record<keyof typeof zh, string> = {
   project: 'Project',
   global: 'Global',
   noMatch: 'No matches. Try another word.',
-  noGlobal: 'No global memories yet. Open one and hit Make global.',
   more: 'Show more',
   kindFeedback: 'Rule',
   kindProject: 'Project',
@@ -62,6 +63,8 @@ export const en: Record<keyof typeof zh, string> = {
   discard: 'Discard',
   titleField: 'Title',
   bodyField: 'Text',
+  quoteField: 'In your words',
+  goBack: 'Back',
 
   keysText: 'Every key you gave an AI, encrypted on this machine. Hit Trace to see what it was used for.',
   addKey: '+ Add key',
@@ -263,6 +266,23 @@ export const en: Record<keyof typeof zh, string> = {
   errNotClaude: "There's no \"projects\" folder in there, so it isn't Claude's.",
   errOffline: "Can't reach GitHub. Try again later.",
   errUntrusted: "The download isn't signed correctly, so it wasn't installed.",
+  errAddress: "That isn't a team's address. Have another look",
+  errTeamOffline: "Can't reach the team's server",
+  errNotSame: "That isn't your team's server, so nothing was sent",
+  errAlreadyIn: "You're already in that team",
+  errRepoTaken: 'Another team has this project already',
+  errNoRemote: "This folder has no remote repository, so it's yours alone",
+  errNoTeam: "This project isn't shared with a team",
+  errPersonal: "This one's about you, so it wasn't shared",
+  errNoHistory: "There's no git history here",
+  errShallow: 'Only the latest commits are here. Fetch the rest first',
+  errAskFirst: "A colleague has to say yes first. They've been asked",
+  errWhichEnv: 'Say which environment first',
+  errTeamPassword: "That's not the team's password",
+  errRemoved: "You're not in this team any more",
+  errSlowDown: 'Too many tries. Wait a minute',
+  errNotAdmin: 'Only the admin can do that',
+  errOutside: 'This server only takes connections from its own network',
 
   loading: 'Loading…',
   retry: 'Try again',
@@ -286,4 +306,9 @@ export const en: Record<keyof typeof zh, string> = {
   errLoose: 'Other people can read the file that unlocks your keys. Make it private first.',
   errTampered: "This key can't be unlocked. It may have been changed.",
   errOther: 'Something went wrong. The log has details.',
+  searchAll: 'Search titles, texts and quotes',
+  foundPart: 'Only some of the words',
+  foundN: '{n} found',
+  findKeys: '↑↓ to choose, Enter to open',
+  inSummary: 'Summary',
 }

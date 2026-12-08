@@ -25,7 +25,7 @@ import (
 func secretCmd() *cobra.Command {
 	c := &cobra.Command{Use: "secret", Short: "Keep and use keys"}
 	c.AddCommand(secretSaveCmd(), secretRunCmd(), secretListCmd(), secretTraceCmd(), secretReplaceCmd(), secretRevertCmd(),
-		secretRenameCmd(), secretDeleteCmd(), secretScanCmd(), secretCheckCmd())
+		secretRenameCmd(), secretDeleteCmd(), secretScanCmd(), secretCheckCmd(), secretShareCmd(), secretAllowCmd())
 	return c
 }
 
@@ -119,12 +119,12 @@ func (s *session) by(note string) secret.By {
 }
 
 func secretRunCmd() *cobra.Command {
-	var note string
+	var note, env string
 	var only []string
 	c := &cobra.Command{
 		Use: "run <name> --note <what for> -- <command>", Short: "Run a command that needs a key", Args: cobra.MinimumNArgs(2),
 		RunE: with(func(ctx context.Context, s *session, args []string) error {
-			code, err := s.Secrets.Run(ctx, args[0], s.by(note), only, args[1:], os.Stdout, os.Stderr)
+			code, err := s.runWithKey(ctx, args[0], env, s.by(note), only, args[1:])
 			if err == nil && code != 0 {
 				err = exitCode(code)
 			}
@@ -133,6 +133,7 @@ func secretRunCmd() *cobra.Command {
 	}
 	c.Flags().StringVar(&note, "note", "", "what it's for")
 	c.Flags().StringArrayVar(&only, "param", nil, "hand over only this parameter; can be repeated")
+	c.Flags().StringVar(&env, "env", "", "which environment, for a key the team shares: dev, test or prod")
 	return c
 }
 
@@ -171,7 +172,11 @@ func secretListCmd() *cobra.Command {
 				return err
 			}
 			all = slices.DeleteFunc(all, func(x secret.Secret) bool {
-				line := strings.ToLower(keyLine(x) + " " + strings.Join(x.Kinds(), " "))
+				line := keyLine(x) + " " + strings.Join(x.Kinds(), " ")
+				for _, p := range x.Params { // people remember an address better than a name
+					line += " " + p.Plain
+				}
+				line = strings.ToLower(line)
 				return slices.ContainsFunc(args, func(w string) bool { return !strings.Contains(line, strings.ToLower(w)) })
 			})
 			if s.json {
@@ -184,7 +189,7 @@ func secretListCmd() *cobra.Command {
 			for _, x := range all {
 				fmt.Println(keyLine(x))
 			}
-			return nil
+			return s.printTeamKeys(ctx, args)
 		}),
 	}
 }
@@ -206,6 +211,9 @@ func secretTraceCmd() *cobra.Command {
 		Use: "trace <name>", Short: "Show what a key was used for", Args: cobra.ExactArgs(1),
 		RunE: with(func(ctx context.Context, s *session, args []string) error {
 			all, err := s.Secrets.Trace(ctx, args[0])
+			if errors.Is(err, secret.ErrNotFound) && s.project != nil {
+				return s.traceTeamKey(ctx, args[0])
+			}
 			if err != nil {
 				return err
 			}
@@ -214,6 +222,13 @@ func secretTraceCmd() *cobra.Command {
 			}
 			for _, u := range all {
 				fmt.Println(useLine(u))
+			}
+			if s.project == nil {
+				return nil
+			}
+			// The team may share one of the same name.
+			if err := s.traceTeamKey(ctx, args[0]); !errors.Is(err, secret.ErrNotFound) {
+				return err
 			}
 			return nil
 		}),

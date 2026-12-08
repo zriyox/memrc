@@ -20,6 +20,7 @@ export function watchVersion(): void {
   void look()
   setInterval(look, 1500)
   addEventListener('focus', look)
+  api.onChanged(look) // a colleague did something
 }
 
 interface Load<T> {

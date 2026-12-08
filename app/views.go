@@ -85,6 +85,7 @@ type keyRow struct {
 	LastAt int64    `json:"lastAt"`
 	Note   string   `json:"note"`  // what it was last used for
 	Words  string   `json:"words"` // what else it can be found by
+	Kind   string   `json:"kind"`  // ssh, db or api
 }
 
 type keyFull struct {
@@ -223,7 +224,7 @@ func rowForKey(x secret.Secret) keyRow {
 	for _, p := range x.Params {
 		words = append(words, p.Name, p.Plain)
 	}
-	return keyRow{x.ID, x.Name, x.Agents, x.LastAt, x.LastNote, strings.Join(words, " ")}
+	return keyRow{x.ID, x.Name, x.Agents, x.LastAt, x.LastNote, strings.Join(words, " "), x.Group()}
 }
 
 func fullKey(ctx context.Context, app *core.App, x secret.Secret) (keyFull, error) {

@@ -133,3 +133,26 @@ func TestBadDrafts(t *testing.T) {
 		t.Errorf("updating nothing gave %v", err)
 	}
 }
+
+func TestEveryChangeIsLaterThanTheOneBefore(t *testing.T) {
+	s := setup(t)
+	r, err := s.Add(ctx, Draft{Global: true, Title: "x"}, AddMode{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := r.Memory.UpdatedAt
+	for i := range 50 { // many of these happen within a millisecond
+		do := s.Archive
+		if i%2 == 1 {
+			do = s.Restore
+		}
+		if _, err := do(ctx, r.Memory.ID, "you"); err != nil {
+			t.Fatal(err)
+		}
+		m, _ := s.Get(ctx, r.Memory.ID)
+		if m.UpdatedAt <= last {
+			t.Fatalf("change %d happened at %d, the one before at %d", i, m.UpdatedAt, last)
+		}
+		last = m.UpdatedAt
+	}
+}

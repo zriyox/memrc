@@ -24,6 +24,9 @@ done
 # 3. Chinese and English text match.
 node scripts/check-text.mjs || fail=1
 
+awk '/^## / { if (v != "" && !zh) print v; v = $0; zh = 0 } /^### 中文$/ { zh = 1 } END { if (v != "" && !zh) print v }' CHANGELOG.md |
+  grep . && bad "CHANGELOG.md needs these in Chinese, too, under ### 中文"
+
 # 4. Go, once there is some.
 if [ -f go.mod ]; then
   unformatted=$(gofmt -l . || true)

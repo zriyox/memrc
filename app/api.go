@@ -10,11 +10,15 @@ import (
 	"github.com/zriyox/memrc/core"
 	"github.com/zriyox/memrc/core/event"
 	"github.com/zriyox/memrc/core/memory"
+	"github.com/zriyox/memrc/core/search"
 	"github.com/zriyox/memrc/internal/home"
 	"github.com/zriyox/memrc/internal/update"
 )
 
 const pageSize = 100
+
+// maxFound is how many search results there can be.
+const maxFound = 500
 
 // turns keeps the window from asking for too much at once. Every call may open
 // a database connection of its own, and those are big.
@@ -33,6 +37,8 @@ type API struct {
 	emit   func(name string, data any)
 	browse func(url string) error // in the user's browser
 	stop   context.CancelFunc     // stops a running scan
+
+	stopFolder context.CancelFunc // and looking through a folder
 
 	found update.Release // the newest version there is
 	quit  func()
@@ -147,6 +153,35 @@ func (a *API) Memories(q, scope, cursor string) (page[memoryRow], error) {
 	})
 }
 
+// foundRow is a memory, and why it was found.
+type foundRow struct {
+	memoryRow
+	search.View
+}
+
+// found is what a search came up with.
+type found[T any] struct {
+	Items []T `json:"items"`
+	Total int `json:"total"`
+}
+
+// Find looks for memories.
+func (a *API) Find(q string) (found[foundRow], error) {
+	return with(a, func(ctx context.Context, app *core.App) (found[foundRow], error) {
+		out := found[foundRow]{Items: []foundRow{}}
+		all, err := app.Search.Look(ctx, q, maxFound)
+		if err != nil {
+			return out, err
+		}
+		names, err := projectNames(ctx, app)
+		for _, f := range all[:min(len(all), pageSize)] {
+			out.Items = append(out.Items, foundRow{rowForMemory(f.Memory, names), f.View})
+		}
+		out.Total = len(all)
+		return out, err
+	})
+}
+
 // findMemories returns a page of memories, and one more if there are more.
 func findMemories(ctx context.Context, app *core.App, q, scope string, from int) ([]memory.Memory, error) {
 	f := memory.Filter{Global: scope == "global", Skip: from, Limit: pageSize + 1}
@@ -156,7 +191,7 @@ func findMemories(ctx context.Context, app *core.App, q, scope string, from int)
 	if q == "" {
 		return app.Memories.List(ctx, f)
 	}
-	hits, err := app.Search.Find(ctx, q, "", 500)
+	hits, err := app.Search.Find(ctx, q, "", maxFound)
 	if err != nil {
 		return nil, err
 	}

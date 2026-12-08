@@ -18,7 +18,11 @@ import (
 const similarEnough = 0.25
 
 // Service saves, finds and changes memories.
-type Service struct{ db *db.DB }
+type Service struct {
+	db *db.DB
+	// Share is called with what was saved from a sandbox for the team.
+	Share func(ctx context.Context, d Draft, m Memory)
+}
 
 // New makes a Service.
 func New(d *db.DB) *Service { return &Service{db: d} }
@@ -120,7 +124,8 @@ func replace(ctx context.Context, tx *sql.Tx, old Memory, next *Memory, e event.
 
 // put stores next over old and records the change.
 func put(ctx context.Context, tx *sql.Tx, old Memory, next *Memory, e event.Event) (int64, error) {
-	next.UpdatedAt = time.Now().UnixMilli()
+	// Always later than before, or a change right after another would look like none.
+	next.UpdatedAt = max(time.Now().UnixMilli(), old.UpdatedAt+1)
 	if err := save(ctx, tx, *next); err != nil {
 		return 0, duplicate(err)
 	}

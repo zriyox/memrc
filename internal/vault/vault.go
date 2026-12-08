@@ -93,24 +93,11 @@ func open(master []byte) (*Vault, error) {
 
 // Seal locks a value. bind says what it belongs to; Open only works with the
 // same one, so a value copied to another entry is useless there.
-func (v *Vault) Seal(value []byte, bind string) []byte {
-	out := make([]byte, 1+v.aead.NonceSize(), 1+v.aead.NonceSize()+len(value)+v.aead.Overhead())
-	out[0] = version
-	rand.Read(out[1:])
-	return v.aead.Seal(out, out[1:], value, []byte(bind))
-}
+func (v *Vault) Seal(value []byte, bind string) []byte { return seal(v.aead, value, bind) }
 
 // Open unlocks a value.
 func (v *Vault) Open(sealed []byte, bind string) ([]byte, error) {
-	head := 1 + v.aead.NonceSize()
-	if len(sealed) < head || sealed[0] != version {
-		return nil, ErrTampered
-	}
-	value, err := v.aead.Open(nil, sealed[1:head], sealed[head:], []byte(bind))
-	if err != nil {
-		return nil, ErrTampered
-	}
-	return value, nil
+	return unseal(v.aead, sealed, bind)
 }
 
 // Fingerprint is the same for the same value, and can't be turned back into it.

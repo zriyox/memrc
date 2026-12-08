@@ -87,7 +87,7 @@ func TestFailedUpgradeChangesNothing(t *testing.T) {
 	insert(t, d, "kept")
 	d.Close()
 
-	steps, _ := migrations()
+	steps, _ := migrations(migrationFiles)
 	bad := append(append([]string{}, steps...), "CREATE TABLE extra (x); INSERT INTO nowhere VALUES (1);")
 	if _, err := open(path, bad); err == nil {
 		t.Fatal("a broken upgrade was accepted")
@@ -104,7 +104,7 @@ func TestFailedUpgradeChangesNothing(t *testing.T) {
 
 func TestOldProgramRefusesNewerDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "memrc.db")
-	steps, _ := migrations()
+	steps, _ := migrations(migrationFiles)
 	newer, err := open(path, append(append([]string{}, steps...), "CREATE TABLE later (x)"))
 	if err != nil {
 		t.Fatal(err)

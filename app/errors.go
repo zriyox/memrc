@@ -12,9 +12,12 @@ import (
 	"github.com/zriyox/memrc/core/event"
 	"github.com/zriyox/memrc/core/memory"
 	"github.com/zriyox/memrc/core/secret"
+	"github.com/zriyox/memrc/core/team"
 	"github.com/zriyox/memrc/internal/confedit"
 	"github.com/zriyox/memrc/internal/db"
+	"github.com/zriyox/memrc/internal/gitinfo"
 	"github.com/zriyox/memrc/internal/home"
+	"github.com/zriyox/memrc/internal/teamapi"
 	"github.com/zriyox/memrc/internal/update"
 	"github.com/zriyox/memrc/internal/vault"
 )
@@ -54,6 +57,28 @@ var codes = []struct {
 	{errOffline, "offline"},
 	{errNotClaude, "notClaude"},
 	{update.ErrUntrusted, "untrusted"},
+	{teamapi.ErrAddress, "address"},
+	{teamapi.ErrOffline, "teamOffline"},
+	{teamapi.ErrCertificate, "notSame"},
+	{team.ErrNotSame, "notSame"},
+	{team.ErrAlready, "alreadyIn"},
+	{team.ErrTaken, "repoTaken"},
+	{team.ErrNoRemote, "noRemote"},
+	{team.ErrNone, "noTeam"},
+	{team.ErrNoTeam, "noTeam"},
+	{team.ErrPersonal, "personal"},
+	{team.ErrNoDoc, "gone"},
+	{secret.ErrNoEnv, "whichEnv"},
+	{gitinfo.ErrNone, "noHistory"},
+	{gitinfo.ErrShallow, "shallow"},
+	{secret.ErrAsk, "askFirst"},
+	{secret.ErrWhichEnv, "whichEnv"},
+}
+
+// serverCodes are the same for what a team's server says.
+var serverCodes = map[string]string{
+	"password": "teamPassword", "token": "removed", "slow": "slowDown", "admin": "notAdmin",
+	"outside": "outside", "secret": "looksSecret", "personal": "personal", "changed": "changed", "missing": "gone",
 }
 
 // code turns an error into one the window can put into words. Anything it
@@ -69,6 +94,10 @@ func code(err error) error {
 		if errors.Is(err, c.err) {
 			return errors.New(c.code)
 		}
+	}
+	var no *teamapi.Error
+	if errors.As(err, &no) && serverCodes[no.Code] != "" {
+		return errors.New(serverCodes[no.Code])
 	}
 	logProblem("app", err)
 	return errors.New("other")

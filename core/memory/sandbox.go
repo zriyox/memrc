@@ -104,7 +104,10 @@ func (s *Service) collect(ctx context.Context, w note) error {
 		}
 		w.Draft.ProjectID = p.ID
 	}
-	_, err := s.Add(ctx, w.Draft, w.Mode)
+	r, err := s.Add(ctx, w.Draft, w.Mode)
+	if err == nil && w.Draft.Team != "" && r.Memory.ID != "" && s.Share != nil {
+		s.Share(ctx, w.Draft, r.Memory)
+	}
 	if w.Mode.Update != "" && errors.Is(err, ErrClaudeOwned) {
 		return s.collect(ctx, note{Draft: w.Draft, Mode: AddMode{ForceNew: true, NotSecret: w.Mode.NotSecret}})
 	}

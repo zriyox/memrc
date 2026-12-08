@@ -44,9 +44,15 @@ func (gemini) edits(dir, program string) []edit {
 	const timeout = 5000 // it counts in milliseconds
 	return append(all,
 		edit{file: settings, kind: kindHook, key: "SessionStart", hook: &handler{
-			Type: "command", Command: hookCommand(program, "session-start", "gemini"), Timeout: timeout}},
+			Type: "command", Command: hookCommand(program, "session-start", "gemini"), Timeout: timeout,
+		}},
 		edit{file: settings, kind: kindHook, key: "BeforeAgent", hook: &handler{
-			Type: "command", Command: hookCommand(program, "prompt", "gemini"), Timeout: timeout}},
+			Type: "command", Command: hookCommand(program, "prompt", "gemini"), Timeout: timeout,
+		}},
+		// Gemini CLI says nothing after it made a conversation shorter, only before.
+		edit{file: settings, kind: kindHook, key: "PreCompress", hook: &handler{
+			Type: "command", Command: hookCommand(program, "pre-compress", "gemini"), Timeout: timeout,
+		}},
 		edit{file: filepath.Join(dir, "skills", "memrc", "SKILL.md"), kind: kindFile, key: "skill", value: skills.Memrc})
 }
 

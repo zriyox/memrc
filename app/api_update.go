@@ -104,13 +104,22 @@ func (a *API) InstallUpdate() error {
 // OpenReleases is for those who have to update by hand.
 func (a *API) OpenReleases() error { return code(a.browse(gitHub + "/releases/latest")) }
 
-// freshen replaces the command that hooks run, if this app brought another one.
-// An old one couldn't read what a new one writes.
+// freshen brings what's outside the app up to date with it: the command that
+// hooks run, and what agents are told about memrc.
 func (a *API) freshen() {
 	app, err := a.open()
 	if err != nil {
 		return
 	}
+	a.freshenCommand(app)
+	if err := app.Agents.Refresh(context.Background()); err != nil {
+		logProblem("update", err)
+	}
+}
+
+// freshenCommand replaces the command if this app brought another one. An old
+// one couldn't read what a new one writes.
+func (a *API) freshenCommand(app *core.App) {
 	self, err := os.Executable()
 	if err != nil {
 		return

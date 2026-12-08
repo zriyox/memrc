@@ -14,6 +14,7 @@ import (
 func addCmd() *cobra.Command {
 	var d memory.Draft
 	var mode memory.AddMode
+	var share bool
 	c := &cobra.Command{
 		Use: "add --title <one line>", Short: "Save a memory", Args: cobra.NoArgs,
 		RunE: with(func(ctx context.Context, s *session, _ []string) error {
@@ -23,6 +24,12 @@ func addCmd() *cobra.Command {
 					return err
 				}
 				d.Body = string(body)
+			}
+			if share {
+				d.Team = memory.ForProject
+				if d.Global {
+					d.Team, d.Global = memory.ForTeam, false
+				}
 			}
 			return s.add(ctx, d, mode)
 		}),
@@ -34,6 +41,7 @@ func addCmd() *cobra.Command {
 	f.StringVar(&d.Quote, "quote", "", "what the user said, word for word")
 	f.StringVar(&d.Kind, "kind", "", "feedback, project, reference or user")
 	f.BoolVar(&d.Global, "global", false, "for every project")
+	f.BoolVar(&share, "team", false, "for colleagues who work on this project, too; all of them with --global")
 	f.StringVar(&mode.Update, "update", "", "change this memory instead of adding one")
 	f.BoolVar(&mode.ForceNew, "new", false, "add it even if something similar exists")
 	f.BoolVar(&mode.NotSecret, "not-secret", false, "it looks like a key but isn't one")
@@ -53,6 +61,9 @@ func (s *session) add(ctx context.Context, d memory.Draft, mode memory.AddMode) 
 	r, err := s.Memories.Add(ctx, d, mode)
 	if err != nil {
 		return err
+	}
+	if d.Team != "" && r.Memory.ID != "" {
+		return s.share(ctx, r, d.Team == memory.ForTeam)
 	}
 	switch r.Status {
 	case memory.Created:

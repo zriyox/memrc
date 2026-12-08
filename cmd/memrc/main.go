@@ -14,6 +14,7 @@ import (
 	"github.com/zriyox/memrc/core/memory"
 	"github.com/zriyox/memrc/core/project"
 	"github.com/zriyox/memrc/core/secret"
+	"github.com/zriyox/memrc/core/team"
 	"github.com/zriyox/memrc/internal/db"
 	"github.com/zriyox/memrc/internal/home"
 )
@@ -37,6 +38,7 @@ var exitCodes = []struct {
 	{errSimilar, 3},
 	{memory.ErrNotFound, 4},
 	{secret.ErrNotFound, 4},
+	{team.ErrNoDoc, 4},
 	{memory.ErrLooksSecret, 5},
 	{db.ErrBusy, 6},
 	{memory.ErrChangedLater, 7},
@@ -80,7 +82,7 @@ func root() *cobra.Command {
 	}
 	c.PersistentFlags().Bool("json", false, "print JSON")
 	c.AddCommand(addCmd(), showCmd(), listCmd(), recallCmd(), indexCmd(), hookCmd(), archiveCmd(), restoreCmd(), scopeCmd(), pinCmd(true), pinCmd(false),
-		logCmd(), undoCmd(), linkCmd(), unlinkCmd(), checkCmd(), secretCmd(), keyCmd(), setupCmd(), exportCmd(), doctorCmd())
+		shareCmd(), unshareCmd(), teamCmd(), docCmd(), logCmd(), undoCmd(), linkCmd(), unlinkCmd(), checkCmd(), secretCmd(), keyCmd(), setupCmd(), exportCmd(), doctorCmd())
 	return c
 }
 
@@ -123,6 +125,8 @@ func with(run func(ctx context.Context, s *session, args []string) error) func(*
 		if err := run(ctx, s, args); err != nil {
 			return err
 		}
+		// The team's server may be down. It gets this next time.
+		s.catchUp(ctx)
 		// The command itself worked, so a failed backup is only worth a warning.
 		if err := app.Tidy(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "memrc: couldn't make today's backup:", err)

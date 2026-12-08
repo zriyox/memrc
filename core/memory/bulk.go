@@ -67,6 +67,13 @@ func (s *Service) WriteBack(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	if len(dirs) == 0 {
+		// A Claude that never remembered anything has no memory folders yet, and
+		// is just as much a place to put them.
+		if fresh := claudefs.Fresh(); fresh != "" {
+			dirs = []string{fresh}
+		}
+	}
+	if len(dirs) == 0 {
 		return 0, errors.New("can't find Claude's folder")
 	}
 	home := mainDir(dirs)

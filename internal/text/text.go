@@ -56,6 +56,9 @@ func words(run string) []string {
 	return append([]string{strings.Join(parts, "")}, parts...)
 }
 
+// Wide is true for Chinese and its neighbours.
+func Wide(r rune) bool { return isWide(r) }
+
 func isWide(r rune) bool {
 	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
 }

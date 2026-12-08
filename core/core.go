@@ -15,6 +15,7 @@ import (
 	"github.com/zriyox/memrc/core/project"
 	"github.com/zriyox/memrc/core/search"
 	"github.com/zriyox/memrc/core/secret"
+	"github.com/zriyox/memrc/core/team"
 	"github.com/zriyox/memrc/internal/db"
 	"github.com/zriyox/memrc/internal/home"
 	"github.com/zriyox/memrc/internal/inbox"
@@ -32,6 +33,8 @@ type App struct {
 	Search   *search.Service
 	Agents   *agent.Service
 	Secrets  *secret.Service
+	Team     *team.Service
+	TeamKeys *secret.TeamKeys
 }
 
 // Open opens memrc's data in the given folder, creating it the first time.
@@ -44,11 +47,17 @@ func Open(dir string) (*App, error) {
 		return nil, err
 	}
 	memories, projects := memory.New(d), project.New(d)
-	return &App{
+	a := &App{
 		Home: dir, DB: d, Projects: projects, Memories: memories, Events: event.New(d),
 		Search: search.New(d, memories), Agents: agent.New(d, dir, memories, projects),
-		Secrets: secret.New(d),
-	}, nil
+		Secrets: secret.New(d), Team: team.New(d, projects),
+	}
+	a.TeamKeys = secret.NewTeamKeys(a.Secrets, a.Team)
+	memories.Share = func(ctx context.Context, d memory.Draft, m memory.Memory) {
+		// It's saved either way. There's nobody to tell if it can't be shared.
+		_, _ = a.ShareMemory(ctx, m.ID, d.Dir, d.Team == memory.ForTeam)
+	}
+	return a, nil
 }
 
 // Close releases everything.
@@ -76,8 +85,15 @@ func (a *App) Sync(ctx context.Context) (memory.PullReport, error) {
 func (a *App) collect(ctx context.Context) error {
 	return inbox.Each(home.Inbox(), func(body []byte) error {
 		var n struct{ Kind string }
-		if json.Unmarshal(body, &n) == nil && (n.Kind == secret.NoteKind || n.Kind == secret.SaveKind) {
-			return a.Secrets.Take(ctx, body)
+		if json.Unmarshal(body, &n) == nil {
+			switch n.Kind {
+			case secret.NoteKind, secret.SaveKind:
+				return a.Secrets.Take(ctx, body)
+			case secret.TeamNoteKind:
+				return a.TeamKeys.Take(ctx, body)
+			case pageKind:
+				return a.takePage(ctx, body)
+			}
 		}
 		return a.Memories.Take(ctx, body)
 	})
@@ -124,5 +140,12 @@ func (a *App) Startup(ctx context.Context, p *project.Project, command string) (
 		}
 		keys = append(keys, x.Name+" ("+strings.Join(names, ", ")+")")
 	}
-	return a.Search.Startup(ctx, p, command, keys)
+	if p != nil {
+		keys = append(a.teamKeyNames(ctx, p), keys...)
+	}
+	shared, err := a.shared(ctx, p)
+	if err != nil {
+		return search.Brief{}, err
+	}
+	return a.Search.Startup(ctx, p, command, keys, shared)
 }

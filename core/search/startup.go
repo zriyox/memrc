@@ -16,7 +16,9 @@ import (
 // cuts off anything past 10,000 characters, so that's the hard limit.
 const (
 	projectBudget = 6000
+	teamBudget    = 2000
 	keysBudget    = 300
+	docsBudget    = 200
 	totalBudget   = 8000
 	maxCharacters = 9500
 )
@@ -29,9 +31,20 @@ type Brief struct {
 	Tokens int
 }
 
+// Team is what a session should know about the team it's working in.
+type Team struct {
+	Connected bool              // this project is shared with one
+	Docs      []string          // the titles of its documents
+	Maps      []string          // and of the pages that map its code
+	By        map[string]string // what it shares here, and who wrote it; empty for the user
+	Others    map[string]bool   // what other teams share, which is none of this project's business
+	Labels    map[string]string // how it compares with the code
+}
+
 // Startup picks what a session starts with. p is nil outside any project, and
-// command is how the agent should call memrc, and keys what keys there are.
-func (s *Service) Startup(ctx context.Context, p *project.Project, command string, keys []string) (Brief, error) {
+// command is how the agent should call memrc, keys what keys there are, and team
+// nil for those without one.
+func (s *Service) Startup(ctx context.Context, p *project.Project, command string, keys []string, team *Team) (Brief, error) {
 	global, err := s.memories.List(ctx, memory.Filter{Global: true})
 	if err != nil {
 		return Brief{}, err
@@ -52,10 +65,23 @@ func (s *Service) Startup(ctx context.Context, p *project.Project, command strin
 			}
 		}
 	}
+	if team == nil {
+		team = &Team{}
+	}
+	ourLocal, local := team.split(local)
+	ourGlobal, global := team.split(global)
 	var b builder
 	b.add(fmt.Sprintf("memrc: your memory%s.\nRead one: %s show m12    Search every project: %s recall \"words\"\n"+
 		"Save what you learn on your own. Don't ask first.\n", name, command, command))
+	if team.Connected {
+		b.add("The team is connected.\n")
+		b.titles(fmt.Sprintf("Its docs (read one: %s doc show \"title\"): ", command), team.Docs)
+		b.titles(fmt.Sprintf("Its code map (read one: %s doc show \"title\"): ", command), team.Maps)
+		b.add(fmt.Sprintf("After changing code, rewrite the module's page, or add one: %s doc save \"module\" --map --body -\n", command))
+	}
 	b.keys(command, keys)
+	b.section("\nYour team, this project:\n", ourLocal, teamBudget, team.line)
+	b.section("\nYour team, every project:\n", ourGlobal, teamBudget/2, team.line)
 	b.section("\nEverywhere:\n", global, memory.GlobalBudget, memory.Memory.Brief)
 	b.section("\nThis project:\n", local, projectBudget, func(m memory.Memory) string { return m.Ref() + " " + m.Title })
 	if b.hidden > 0 {
@@ -63,6 +89,29 @@ func (s *Service) Startup(ctx context.Context, p *project.Project, command strin
 	}
 	out := b.String()
 	return Brief{Text: out, Shown: b.shown, Hidden: b.hidden, Tokens: text.Estimate(out)}, nil
+}
+
+// split takes out what the team shares, and drops what's for another one.
+func (t *Team) split(all []memory.Memory) (ours, rest []memory.Memory) {
+	for _, m := range all {
+		if _, ok := t.By[m.ID]; ok {
+			ours = append(ours, m)
+		} else if !t.Others[m.ID] {
+			rest = append(rest, m)
+		}
+	}
+	return ours, rest
+}
+
+func (t *Team) line(m memory.Memory) string {
+	s := m.Ref() + " " + m.Title
+	if who := t.By[m.ID]; who != "" {
+		s += " (" + text.OneLine(who) + ")"
+	}
+	if l := t.Labels[m.ID]; l != "" {
+		s += " " + l
+	}
+	return s
 }
 
 // builder adds lines while there's room.
@@ -99,6 +148,25 @@ func (b *builder) keys(command string, all []string) {
 		}
 		b.add(s)
 	}
+}
+
+// titles lists what there is to read, on one line.
+func (b *builder) titles(head string, all []string) {
+	if len(all) == 0 {
+		return
+	}
+	line := head
+	for i, t := range all {
+		if text.Estimate(line) > docsBudget {
+			line += fmt.Sprintf(" and %d more", len(all)-i)
+			break
+		}
+		if i > 0 {
+			line += "; "
+		}
+		line += text.OneLine(t)
+	}
+	b.add(line + "\n")
 }
 
 func (b *builder) section(head string, all []memory.Memory, budget int, line func(memory.Memory) string) {

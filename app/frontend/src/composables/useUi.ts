@@ -1,14 +1,14 @@
 import { reactive, ref, shallowRef } from 'vue'
 import { codeOf, explain } from './useText'
 
-export const pages = ['home', 'memories', 'keys', 'activity', 'connections'] as const
+export const pages = ['home', 'memories', 'team', 'keys', 'activity', 'connections'] as const
 export type PageName = (typeof pages)[number]
 
 // where the user is, and what's picked there.
-export const nav = reactive<{ page: PageName; memory: string; key: string; used: boolean }>({ page: 'home', memory: '', key: '', used: false })
+export const nav = reactive<{ page: PageName; memory: string; words: string[]; key: string; used: boolean }>({ page: 'home', memory: '', words: [], key: '', used: false })
 
-export async function go(page: PageName, pick: { memory?: string; key?: string; used?: boolean } = {}): Promise<void> {
-  Object.assign(nav, { page, memory: '', key: '', used: false }, pick)
+export async function go(page: PageName, pick: { memory?: string; words?: string[]; key?: string; used?: boolean } = {}): Promise<void> {
+  Object.assign(nav, { page, memory: '', words: [], key: '', used: false }, pick)
 }
 
 export const finding = ref(false)

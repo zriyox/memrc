@@ -46,7 +46,15 @@ Using several AI coding tools side by side comes with a few problems:
 - The AI saves, updates and archives memories during the conversation
 - Imports the memories Claude Code and Codex already have
 - Search across all projects, or make a memory global
+- When you say something a saved memory is about, the AI is reminded of it by itself
 - Every change is recorded and can be undone
+
+**Teams**
+
+- Run `memrc-server` on one computer, and colleagues' AIs share memories, documents, a map of the code and keys
+- Only for the repositories you pick. Everything else stays on your computer
+- Keys are encrypted before they leave. The server stores them and can't read them
+- A colleague uses the team's keys only after someone who has them lets them in
 
 **Key management**
 
@@ -128,10 +136,30 @@ flowchart LR
   C[Gemini] <--> M
 ```
 
-1. **A session starts.** A hook gives the AI the memory titles for the current project. With 5,000 memories saved, this stays under 4,000 tokens.
-2. **The AI works.** It reads the memories that apply, or searches all projects.
-3. **Something gets decided.** The AI saves it, following the memrc skill.
-4. **A key shows up.** memrc encrypts it and later passes it to the commands that need it.
+1. **A session starts.** A hook gives the AI the memory titles for the current project. However many are saved, this stays under 8,000 tokens.
+2. **You say something.** If a saved memory is clearly about it, a hook reminds the AI: up to three at a time, each once a conversation. Mostly it says nothing.
+3. **The AI works.** It reads the memories that apply, or searches all projects.
+4. **Something gets decided.** The AI saves it, following the memrc skill.
+5. **A key shows up.** memrc encrypts it and later passes it to the commands that need it.
+
+## Teams
+
+A team is one `memrc-server` that colleagues connect to. It's a single file, on the [releases page](https://github.com/zriyox/memrc/releases/latest) next to the app: `memrc-server-linux-x64`, `-linux-arm64`, `-macos-arm64`, `-macos-x64`, `-windows-x64.exe` and `-windows-arm64.exe`.
+
+```bash
+curl -L -o memrc-server https://github.com/zriyox/memrc/releases/latest/download/memrc-server-linux-x64
+chmod +x memrc-server
+./memrc-server        # prints the address colleagues connect to
+```
+
+1. Start it on a computer that stays on. In an office network that's all: it prints `http://<address>:8787`.
+2. Everyone opens memrc, goes to **Team**, pastes the address, picks the repositories to share and says what they're called.
+3. From then on, what an AI saves about a shared repository reaches the colleagues' AIs. What's about you or your computer stays with you.
+
+To reach it from the internet, start it with `./memrc-server -public <address> -password <password>`. It makes its own certificate and prints one line for colleagues to paste.
+
+> [!NOTE]
+> Anyone who has the address, and the password if you set one, can join. Removing someone doesn't keep them from joining again with the same password, so change it when you do. Approving who joins is planned.
 
 ## Supported tools
 
@@ -147,6 +175,7 @@ memrc only appends to `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`. Existing content
 ## Privacy and security
 
 - **Local storage.** Memories and keys are kept in `~/.memrc/memrc.db`. No account is needed, and memrc uploads nothing. The app asks GitHub for new versions once a day, which can be switched off under Connections.
+- **Teams are your own server.** Only if you join one does anything leave your computer, and then only what's about the repositories you picked, to the server your team runs. Keys go there encrypted.
 - **No background processes.** Nothing keeps running after you close the window.
 - **Encryption.** Keys are encrypted with AES-256-GCM. The master key is stored separately in `~/.config/memrc/key`, readable only by you.
 - **Scope.** Encryption protects a leaked database file. It does not protect against someone logged in to your account.
@@ -170,7 +199,7 @@ No. memrc connects through hooks and a skill. Flip a switch and it works.
 
 ### How much context does it use?
 
-With 5,000 memories saved, a session starts with less than 4,000 tokens. The rest is read when it's needed.
+A session starts with titles only: at most 8,000 tokens, however many memories there are. In our own use, 181 memories took 3,600. While you work, a reminder adds a few hundred tokens now and then, and a memory comes up once per conversation. The rest is read when it's needed.
 
 ### What happens to the memories my agent already has?
 

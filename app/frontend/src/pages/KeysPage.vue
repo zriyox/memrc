@@ -1,33 +1,42 @@
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { api } from '../api'
-import type { KeyFull, KeyRow, KeyUse, Report } from '../api/types'
+import type { KeyFull, KeyRow, Report } from '../api/types'
 import AddKeyDialog from '../components/AddKeyDialog.vue'
-import PeekButton from '../components/PeekButton.vue'
+import BookItem from '../components/BookItem.vue'
+import BookLayout from '../components/BookLayout.vue'
+import KeyView from '../components/KeyView.vue'
 import RenameDialog from '../components/RenameDialog.vue'
 import ReplaceKeyDialog from '../components/ReplaceKeyDialog.vue'
+import ShareKeyDialog from '../components/ShareKeyDialog.vue'
 import StateNote from '../components/StateNote.vue'
+import TeamKeyAdd from '../components/TeamKeyAdd.vue'
 import TickBox from '../components/TickBox.vue'
+import { back, books, visit } from '../composables/useBook'
 import { useLoad, version } from '../composables/useLoad'
 import { useScan } from '../composables/useScan'
-import { day, t, who } from '../composables/useText'
+import { t, who, type Key } from '../composables/useText'
 import { ask, attempt, nav, say } from '../composables/useUi'
 
-const dialog = ref<'' | 'add' | 'replace' | 'rename' | 'params'>('')
+const book = books.keys
+const dialog = ref<'' | 'add' | 'replace' | 'rename' | 'params' | 'share'>('')
 const open = shallowRef<KeyFull | null>(null)
-const target = shallowRef<KeyFull | null>(null)
+const searchBox = useTemplateRef('searchBox')
+const groups: { kind: KeyRow['kind']; name: Key; icon: string }[] = [
+  { kind: 'api', name: 'kindApi', icon: 'M12 15.5a4 4 0 11-8 0 4 4 0 018 0zM11 12.5L19.5 4M16 7.5l3 3' },
+  { kind: 'ssh', name: 'kindSsh', icon: 'M4 5h16v14H4zM8 10l3 2.5L8 15M13 15h3' },
+  { kind: 'db', name: 'kindDb', icon: 'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0' },
+]
 
 const { data, error, slow, reload } = useLoad(() => api.keys())
+const shelves = useLoad(() => api.shelves())
+const projects = computed(() => (shelves.data.value ?? []).filter((s) => s.project))
 
-// There can be a lot of them.
-const page = 20
-const q = ref('')
-const limit = ref(page)
 const matches = computed(() => {
-  const words = q.value.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = book.q.toLowerCase().split(/\s+/).filter(Boolean)
   return (data.value ?? []).filter((k) => words.every((w) => `${k.name} ${k.note} ${k.words} ${k.agents.map(who).join(' ')}`.toLowerCase().includes(w)))
 })
-watch(q, () => (limit.value = page))
+const sorted = computed(() => groups.map((g) => ({ ...g, keys: matches.value.filter((k) => k.kind === g.kind) })).filter((g) => g.keys.length))
 
 // Tidying up: pick several and delete them together.
 const picked = ref<string[] | null>(null)
@@ -36,12 +45,6 @@ const pickedAll = computed(() => matches.value.length > 0 && matches.value.every
 function pick(ids: string[], on: boolean): void {
   const rest = (picked.value ?? []).filter((id) => !ids.includes(id))
   picked.value = on ? [...rest, ...ids] : rest
-}
-
-function tidy(): void {
-  open.value = null
-  hideAll()
-  picked.value = picked.value ? null : []
 }
 
 async function removePicked(): Promise<void> {
@@ -53,62 +56,39 @@ async function removePicked(): Promise<void> {
     say(t('removed'))
   })
   picked.value = null
-  await reload()
+  if (ids.includes(book.open)) Object.assign(book, { open: '' })
+  await refresh()
 }
 
+// Showing one takes a moment. If another was picked meanwhile, that wins.
 async function show(id: string): Promise<void> {
-  open.value = (await api.key(id).catch(() => null)) ?? null
+  const k = await api.key(id).catch(() => null)
+  if (book.open !== id) return
+  open.value = k
+  if (!k) book.open = ''
 }
-const few = 5
-const shown = ref(few) // how much of its history
-
-function toggle(k: KeyRow): void {
-  hideAll()
-  shown.value = few
-  if (open.value?.id === k.id) open.value = null
-  else void show(k.id)
-}
-
-// Values someone asked to see. They don't stay for long.
-const seen = reactive<Record<string, string>>({})
-let timer = 0
-
-function hideAll(): void {
-  clearTimeout(timer)
-  for (const name of Object.keys(seen)) delete seen[name]
-}
-onUnmounted(hideAll)
-
-async function peek(k: KeyFull, param: string): Promise<void> {
-  if (param in seen) {
-    delete seen[param]
-    return
-  }
-  const value = await attempt(() => api.revealKey(k.id, param))
-  if (value === undefined || open.value?.id !== k.id) return
-  seen[param] = value
-  clearTimeout(timer)
-  timer = window.setTimeout(hideAll, 15_000)
-}
-
-if (nav.key) {
-  void show(nav.key)
-  nav.key = ''
-}
-watch(version, () => {
-  if (open.value) void show(open.value.id)
+watch(() => book.open, (id) => id && void show(id), { immediate: true })
+watch(version, () => book.open && void show(book.open))
+watch(
+  () => nav.key,
+  (id) => {
+    if (!id) return
+    nav.key = ''
+    book.q = ''
+    visit(book, id)
+  },
+  { immediate: true },
+)
+watch([data, () => book.open], ([all, now]) => {
+  const first = groups.flatMap((g) => (all ?? []).filter((k) => k.kind === g.kind))[0]
+  if (!now && first) book.open = first.id
+  if (all && !all.length) open.value = null
 })
 
 async function refresh(id?: string): Promise<void> {
   await reload()
-  if (id ?? open.value?.id) await show(id ?? open.value!.id)
-}
-
-async function start(kind: 'replace' | 'rename' | 'params', k: KeyRow): Promise<void> {
-  const full = await attempt(() => api.key(k.id))
-  if (!full) return
-  target.value = full
-  dialog.value = kind
+  if (id) visit(book, id)
+  if (book.open) await show(book.open)
 }
 
 async function added(id: string): Promise<void> {
@@ -123,36 +103,33 @@ async function added(id: string): Promise<void> {
   }
 }
 
-async function finished(report: Report, id: string): Promise<void> {
-  hideAll()
+async function finished(report: Report): Promise<void> {
   dialog.value = ''
   say(t('replaced', { n: report.changed }))
-  await refresh(id)
+  await refresh()
   if (report.skipped.length) await ask({ title: t('someSkipped', { n: report.skipped.length }), lines: report.skipped, yes: t('ok') })
-}
-
-async function copy(k: KeyFull, param: string): Promise<void> {
-  if (!(await ask({ title: t('copyTitle', { name: param }), text: t('copyText'), lines: [], yes: t('copy') }))) return
-  await attempt(async () => {
-    await api.copyKey(k.id, param)
-    say(t('copied'))
-  })
 }
 
 async function revert(k: KeyFull, param: string): Promise<void> {
   if (!(await ask({ title: t('revertTitle', { name: param }), text: t('revertText'), lines: [], yes: t('revert') }))) return
   const report = await attempt(() => api.revertKey(k.id, param))
-  if (report) await finished(report, k.id)
+  if (report) await finished(report)
 }
 
-async function remove(k: KeyRow): Promise<void> {
+async function remove(k: KeyFull): Promise<void> {
   if (!(await ask({ title: t('removeTitle', { name: k.name }), text: t('removeText'), lines: [], yes: t('remove'), danger: true }))) return
-  await attempt(async () => {
+  const i = matches.value.findIndex((x) => x.id === k.id)
+  const next = matches.value[i + 1] ?? matches.value[i - 1]
+  const ok = await attempt(async () => {
     await api.deleteKey(k.id)
-    open.value = null
-    say(t('removed'))
-    await reload()
+    return true
   })
+  if (!ok) return
+  say(t('removed'))
+  book.past = book.past.filter((x) => x !== k.id)
+  book.open = next?.id ?? ''
+  if (!next) open.value = null
+  await refresh()
 }
 
 const { scan, start: scanNow, stop: stopScan } = useScan((outcome) => {
@@ -164,71 +141,54 @@ async function startScan(): Promise<void> {
   if (!(await ask({ title: t('scanTitle'), lines: [t('scanText1'), t('scanText2'), t('scanText3')], yes: t('startScan') }))) return
   await scanNow()
 }
-
-const where = (u: KeyUse) => [u.project, u.params.join(', ')].filter(Boolean).join(' · ')
-const line = (k: KeyRow) => (k.agents.length ? t('usedBy', { who: k.agents.map(who).join(t('and')), day: day(k.lastAt) }) : t('notUsed'))
-const did = (u: KeyUse) => (u.replaced ? (u.note === '0' ? t('wasReplaced') : t('wasReplacedFiles', { n: u.note })) : u.note + (u.times > 1 ? t('times', { n: u.times }) : ''))
+const plus = 'M12 5v14M5 12h14'
+const clock = 'M20 12a8 8 0 11-16 0 8 8 0 0116 0zM12 7.5V12l3 2'
+const broom = 'M4 7h16M6 12h12M9 17h6'
 </script>
 
 <template>
-  <h1>{{ t('keys') }}</h1>
-  <p class="sub">{{ t('keysText') }}</p>
-  <StateNote v-if="error || !data" :error="error" :slow="slow" @retry="reload" />
-  <template v-else>
-    <div class="acts top">
-      <div v-if="data.length > 5" class="searchbox">
-        <input v-model="q" role="searchbox" spellcheck="false" :placeholder="t('searchKeys')" :aria-label="t('searchKeys')" />
-        <button v-if="q" class="x" type="button" :aria-label="t('clear')" @click="q = ''">×</button>
+  <StateNote v-if="error || !data" class="alone" :error="error" :slow="slow" @retry="reload" />
+  <BookLayout v-else :book="book" :page="open?.id ?? ''">
+    <template #top>
+      <h1>{{ t('keys') }}</h1>
+      <div class="searchbox">
+        <input ref="searchBox" v-model="book.q" role="searchbox" spellcheck="false" :placeholder="t('searchKeys')" :aria-label="t('searchKeys')" />
+        <button v-if="book.q" class="x" type="button" :aria-label="t('clear')" @click="((book.q = ''), searchBox?.focus())">×</button>
       </div>
-      <button class="btn" type="button" @click="dialog = 'add'">{{ t('addKey') }}</button>
-      <button v-if="!scan" class="btn" type="button" @click="startScan">{{ t('scanChats') }}</button>
-      <template v-else>
-        <span role="status">{{ t('scanning', { done: scan.done, all: scan.all }) }}</span>
-        <button class="btn" type="button" @click="stopScan">{{ t('stop') }}</button>
+      <div v-if="picked" class="tidy">
+        <TickBox :model-value="pickedAll" @update:model-value="pick(matches.map((k) => k.id), $event)">{{ t('pickAll', { n: matches.length }) }}</TickBox>
+        <button class="text" type="button" :disabled="!picked.length" @click="removePicked">{{ t('removeN', { n: picked.length }) }}</button>
+      </div>
+    </template>
+    <template #side>
+      <StateNote v-if="!data.length" :empty="t('noKeys')" />
+      <StateNote v-else-if="!matches.length" :empty="t('noMatch')" />
+      <template v-for="g in sorted" :key="g.kind">
+        <h2>{{ t(g.name) }}</h2>
+        <template v-for="k in g.keys" :key="k.id">
+          <TickBox v-if="picked" class="it" :aria-label="k.name" :model-value="picked.includes(k.id)" @update:model-value="pick([k.id], $event)">{{ k.name }}</TickBox>
+          <BookItem v-else :title="k.name" :tip="k.note" :icon="g.icon" :now="k.id === book.open" @click="visit(book, k.id)" />
+        </template>
       </template>
-      <button v-if="data.length > 5" class="btn" type="button" :aria-pressed="!!picked" @click="tidy">{{ picked ? t('tidyDone') : t('tidy') }}</button>
+    </template>
+    <template #ends>
+      <BookItem :title="t('addTeamKey')" :icon="plus" @click="dialog = 'add'" />
+      <BookItem v-if="!scan" :title="t('scanChats')" :icon="clock" @click="startScan" />
+      <BookItem v-else :title="`${t('scanning', { done: scan.done, all: scan.all })} · ${t('stop')}`" :icon="clock" @click="stopScan" />
+      <BookItem v-if="data.length > 1" :title="picked ? t('tidyDone') : t('tidy')" :icon="broom" @click="picked = picked ? null : []" />
+    </template>
+    <div v-if="open" class="crumb">
+      <button class="back" type="button" :disabled="!book.past.length" :aria-label="t('goBack')" :data-tip="t('goBack')" @click="back(book)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6" /></svg></button>
+      {{ t(groups.find((g) => g.kind === open!.kind)!.name) }}
     </div>
-    <div v-if="picked" class="tidy">
-      <TickBox :model-value="pickedAll" @update:model-value="pick(matches.map((k) => k.id), $event)">{{ t('pickAll', { n: matches.length }) }}</TickBox>
-      <button class="btn" type="button" :disabled="!picked.length" @click="removePicked">{{ t('removeN', { n: picked.length }) }}</button>
-    </div>
-    <StateNote v-if="!data.length" :empty="t('noKeys')" />
-    <StateNote v-else-if="!matches.length" :empty="t('noMatch')" />
-    <section v-for="k in matches.slice(0, limit)" :key="k.id" class="card" :aria-label="k.name">
-      <TickBox v-if="picked" class="m" :aria-label="k.name" :model-value="picked.includes(k.id)" @update:model-value="pick([k.id], $event)" />
-      <div v-else class="m" aria-hidden="true">••</div>
-      <div class="grow"><b>{{ k.name }}</b><p>{{ line(k) }}</p><p v-if="k.note" class="clip">{{ k.note }}</p></div>
-      <div v-if="!picked" class="right">
-        <button class="btn" type="button" @click="start('replace', k)">{{ t('replace') }}</button>
-        <button class="btn" type="button" :aria-expanded="open?.id === k.id" @click="toggle(k)">{{ open?.id === k.id ? t('fold') : t('trace') }}</button>
-      </div>
-      <div v-if="open?.id === k.id" class="inside">
-        <div class="params">
-          <div v-for="p in open.params" :key="p.name">
-            <span>{{ p.name }}</span><span class="v">{{ p.secret ? (seen[p.name] ?? '••••••••') : p.plain }}<small v-if="p.shared.length"> {{ t('sameAs', { who: p.shared.join(t('and')) }) }}</small></span>
-            <span class="tiny">
-              <PeekButton v-if="p.secret" :model-value="p.name in seen" @update:model-value="peek(open!, p.name)" />
-              <button v-if="p.canRevert" class="text" type="button" @click="revert(open!, p.name)">{{ t('revert') }}</button>
-              <button class="text" type="button" @click="copy(open!, p.name)">{{ t('copy') }}</button>
-            </span>
-          </div>
-        </div>
-        <p v-if="!open.uses.length" class="empty">{{ t('noTrace') }}</p>
-        <div v-for="(u, i) in open.uses.slice(0, shown)" :key="i" class="sent" :class="{ gone: u.old }">
-          <span class="mono">{{ day(u.at) }}</span><span>{{ u.replaced ? '' : who(u.agent) }}</span><span>{{ did(u) }}<small v-if="where(u)" class="mono">{{ where(u) }}</small></span>
-        </div>
-        <button v-if="open.uses.length > shown" class="text" type="button" @click="shown += 20">{{ t('moreUses', { n: Math.min(20, open.uses.length - shown) }) }}</button>
-        <div class="acts">
-          <button class="btn" type="button" @click="start('params', k)">{{ t('addParams') }}</button>
-          <button class="btn" type="button" @click="start('rename', k)">{{ t('rename') }}</button>
-          <button class="btn" type="button" @click="remove(k)">{{ t('remove') }}</button>
-        </div>
-      </div>
-    </section>
-    <button v-if="matches.length > limit" class="btn more-keys" type="button" @click="limit += page">{{ t('moreKeys', { n: matches.length - limit }) }}</button>
+    <KeyView v-if="open" :k="open" :can-share="projects.length > 0" @replace="dialog = 'replace'" @params="dialog = 'params'" @rename="dialog = 'rename'" @share="dialog = 'share'" @remove="remove(open)" @revert="revert(open, $event)" />
+    <p v-else-if="!data.length" class="empty">{{ t('keysText') }}</p>
+  </BookLayout>
+  <TeamKeyAdd v-if="dialog === 'add'" @close="dialog = ''" @saved="added" />
+  <template v-if="open">
+    <AddKeyDialog v-if="dialog === 'params'" :to="open" @close="dialog = ''" @saved="((dialog = ''), say(t('keySaved')), refresh($event))" />
+    <ReplaceKeyDialog v-if="dialog === 'replace'" :k="open" @close="dialog = ''" @done="finished($event)" />
+    <RenameDialog v-if="dialog === 'rename'" :k="open" @close="dialog = ''" @done="((dialog = ''), refresh())" />
+    <ShareKeyDialog v-if="dialog === 'share'" :k="open" :projects="projects" @close="dialog = ''" @saved="((dialog = ''), say(t('sharedKey')))" />
   </template>
-  <AddKeyDialog v-if="dialog === 'add'" @close="dialog = ''" @saved="added" />
-  <AddKeyDialog v-if="dialog === 'params' && target" :to="target" @close="dialog = ''" @saved="((dialog = ''), say(t('keySaved')), refresh($event))" />
-  <ReplaceKeyDialog v-if="dialog === 'replace' && target" :k="target" @close="dialog = ''" @done="finished($event, target.id)" />
-  <RenameDialog v-if="dialog === 'rename' && target" :k="target" @close="dialog = ''" @done="((dialog = ''), refresh(target.id))" />
 </template>

@@ -1,0 +1,56 @@
+/* Pages with contents on the left. Nothing in here moves by itself: opening
+   something replaces the text and leaves the rest alone. */
+.win:has(.page.book) .art { opacity: 0.12; }
+.page.book { padding: 0; display: grid; grid-template-columns: 244px minmax(0, 1fr); overflow: hidden; }
+.page.book > *, .page.book .tree *, .page.book .paper * { animation: none; }
+.tree { display: flex; flex-direction: column; min-height: 0; padding: 46px 10px 16px 14px; border-right: 1px solid var(--line); }
+.tree h1 { padding: 0 8px; font-size: 20px; font-weight: 300; line-height: 1.3; }
+.tree .searchbox { flex: none; margin: 14px 0 6px; }
+.tree .searchbox input { padding-block: 6px; font-size: 13px; }
+.tree .searchbox .x { top: 0; line-height: 34px; }
+/* There's always room for the scrollbar, or a long text would push things aside.
+   WebKit doesn't know scrollbar-gutter. */
+.tree .items, .paper { overflow: hidden scroll; min-height: 0; }
+.tree .items { flex: 1; margin: 0 -4px; padding: 0 4px 8px; }
+.tree .items > h2 { margin: 14px 0 4px; padding: 0 8px; font: 500 12px/1.5 var(--sans); color: var(--mid); }
+.it { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 31px; padding: 4px 8px; border-radius: 8px; font-size: 13.5px; }
+.it.sub { padding-left: 32px; }
+.it span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it.hit { align-items: flex-start; padding-block: 6px; }
+.it.hit .why { white-space: normal; }
+.it.hit .why > span { display: block; }
+.it svg { flex: none; width: 15px; height: 15px; fill: none; stroke: var(--mid); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.it .turn { width: 9px; height: 9px; transition: rotate 0.15s; }
+.it[aria-expanded='true'] .turn { rotate: 90deg; }
+.it small { color: var(--mid); font: 12px/1.5 var(--mono); }
+.it:hover { background: var(--soft); }
+.it[aria-current] { background: var(--soft); color: var(--accent); }
+.it[aria-current] svg { stroke: var(--accent); }
+.it:focus-visible { outline-offset: -2px; border-radius: 8px; }
+.tree .more { margin: 4px 0 8px 32px; font-size: 13px; }
+.tree .ends { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.paper { padding: 46px 40px 60px 48px; outline: 0; }
+.crumb { display: flex; align-items: center; gap: 4px; min-height: 20px; font-size: 12.5px; color: var(--mid); }
+.back { flex: none; width: 20px; height: 20px; margin-left: -6px; color: var(--mid); }
+.back:not(:disabled):hover { color: var(--accent); }
+.back svg { display: block; width: 18px; height: 18px; margin: 1px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.paper > h2 { font-size: 28px; font-weight: 600; line-height: 1.35; margin: 8px 0 10px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; font-size: 13px; color: var(--mid); }
+.by .sp { flex: 1; }
+.by .btn { padding: 4px 13px; color: var(--ink); }
+.paper > .by { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.paper > .small { margin-top: 12px; }
+.sheet { max-width: 660px; padding-top: 12px; font-size: 15px; line-height: 1.8; -webkit-user-select: text; user-select: text; cursor: auto; }
+.sheet .md { gap: 10px; }
+.sheet .md-heading { margin: 16px 0 0; font-size: 18px; line-height: 1.45; }
+.sheet .md-item { grid-template-columns: 20px minmax(0, 1fr); }
+.sheet .md pre { padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font: 13px/1.65 var(--mono); }
+.sheet .md code { font-size: 13px; }
+.sheet blockquote, .sheet .md-quote { margin: 6px 0; padding: 8px 14px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--card); color: var(--ink); }
+.sheet h3 { margin: 22px 0 8px; font-size: 13px; font-weight: 500; color: var(--mid); }
+.paper .empty { max-width: 460px; }
+
+@media (max-width: 1040px) {
+  .page.book { grid-template-columns: 216px minmax(0, 1fr); padding: 0; }
+  .paper { padding-inline: 32px 24px; }
+}

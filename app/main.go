@@ -22,7 +22,7 @@ var dist embed.FS
 // Tests built with the e2e tag hook in here. Otherwise these do nothing.
 var (
 	wrap    = func(h http.Handler) http.Handler { return h }
-	started = func(*application.WebviewWindow) {}
+	started = func(*application.WebviewWindow, *API) {}
 	browser []string // extra arguments for the one Windows shows us in
 )
 
@@ -46,6 +46,7 @@ func main() {
 	api.freshen()
 	go api.lookAround()
 	api.emit = func(name string, data any) { app.Event.Emit(name, data) }
+	go api.watchTeams()
 	api.save = func(title, name string) (string, error) {
 		return app.Dialog.SaveFile().SetMessage(title).SetFilename(name).PromptForSingleSelection()
 	}
@@ -74,7 +75,7 @@ func main() {
 		x, y := window.Position()
 		api.savePlace(place{X: x, Y: y, W: w, H: h, Saved: true})
 	})
-	started(window)
+	started(window, api)
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

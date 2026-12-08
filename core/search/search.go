@@ -47,17 +47,36 @@ func (s *Service) Find(ctx context.Context, words, here string, limit int) ([]Hi
 	return s.match(ctx, query, here, max(limit, 1))
 }
 
+// filler is what every question has in it and no answer is about. Left in, such
+// words find whatever is wordiest.
+var filler = func() map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(`a an the and or of to in on at by for from with is are was were be been being am do does did
+		have has had i you he she it we they me my your his her our their us them this that these those what which who whom whose
+		when where why how many much can could would should will shall may might about into than then there here as if not no any
+		some most more so just also s t d m re ve ll`) {
+		m[w] = true
+	}
+	return m
+}()
+
 // matchQuery turns what was typed into an FTS query. Every word is quoted, so
 // nothing typed can be mistaken for query syntax.
 func matchQuery(words string) string {
+	var all, parts []string
 	seen := map[string]bool{}
-	var parts []string
 	for _, t := range text.Tokens(words) {
-		if seen[t] || len(parts) == maxWords {
+		if seen[t] {
 			continue
 		}
 		seen[t] = true
-		parts = append(parts, `"`+strings.ReplaceAll(t, `"`, ``)+`"`)
+		all = append(all, `"`+strings.ReplaceAll(t, `"`, ``)+`"`)
+		if !filler[t] {
+			parts = append(parts, all[len(all)-1])
+		}
 	}
-	return strings.Join(parts, " OR ")
+	if len(parts) == 0 {
+		parts = all
+	}
+	return strings.Join(parts[:min(len(parts), maxWords)], " OR ")
 }

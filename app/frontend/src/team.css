@@ -1,0 +1,61 @@
+/* The team page: joining, and what's only there. */
+.headline { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-right: 8px; }
+.lamp { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mid); white-space: nowrap; }
+.lamp::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.lamp.off::before { background: var(--bad); }
+.it.stale::after { content: ''; flex: none; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--warn); }
+.who-face { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); font: 600 11px/1 var(--sans); }
+.who-face.large { width: 72px; height: 72px; font-size: 32px; }
+.alert { margin: 16px 0 0; padding: 9px 14px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-size: 13.5px; }
+.clash { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; }
+.clash blockquote { margin: 8px 0 12px; padding-left: 12px; border-left: 3px solid var(--accent); white-space: pre-wrap; color: var(--mid); }
+.alone { grid-column: 1 / -1; align-self: center; justify-self: center; }
+.sheet.plain { padding-top: 18px; font-size: 14px; line-height: 1.6; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip { padding: 5px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); font-size: 13px; }
+.chip[aria-selected='true'], .chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sheet .params { width: 100%; }
+.sheet .command { margin: 0 0 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet .sent { grid-template-columns: 52px 130px 1fr; }
+.sheet .sent small { display: inline; color: var(--mid); }
+.sheet .sent small.mono { display: block; }
+
+/* the user's own keys */
+.tree .tidy { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 8px 0; font-size: 13px; }
+.tree .tick.it { padding-left: 8px; }
+.tree .tick.it span { white-space: nowrap; }
+.acts.ssh { align-items: center; margin: 0 0 4px; font-size: 13px; }
+
+.bind { max-width: 600px; padding-bottom: 12px; }
+.bind h3 { margin: 24px 0 6px; font-size: 15px; font-weight: 600; }
+.line { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.line.top { border-bottom: 0; }
+.line .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.line small { display: block; font: 12.5px/1.5 var(--sans); color: var(--mid); }
+.line small.bad { color: var(--bad); }
+.line.ask { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+
+.join { grid-column: 1 / -1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 620px); justify-content: center; padding: 56px 48px 36px; }
+.join .stage { display: grid; align-items: center; min-height: 0; }
+.join .scene { min-height: 0; max-height: 100%; display: flex; flex-direction: column; align-items: flex-start; }
+.join .scene > * { flex: none; }
+.join h1 { margin-top: 24px; font-size: 38px; font-weight: 200; line-height: 1.25; }
+.join .sub { margin-top: 6px; }
+.join .big { width: 100%; max-width: none; margin-top: 26px; padding: 8px 0 14px; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: none; font-size: 24px; font-weight: 300; }
+.join .big:focus { outline: 0; border-color: var(--accent); }
+.join .pw { display: grid; gap: 4px; width: 280px; margin-top: 18px; font-size: 12px; color: var(--mid); }
+.scroll { width: 100%; min-height: 0; overflow: hidden scroll; }
+.join .scene > .scroll { flex: 1; margin-top: 14px; }
+.scroll h2 { margin: 14px 0 2px; font: 500 12px/1.5 var(--sans); color: var(--mid); }
+.scroll .more { margin: 12px 0; }
+.tick.repo { width: 100%; padding: 7px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.tick.repo small { display: block; font-size: 12.5px; color: var(--mid); }
+.tick.repo:disabled { opacity: 0.6; }
+dialog.repos .scroll { height: 280px; }
+dialog.joining .join { padding: 12px 0 0; min-height: 460px; }
+dialog.joining .join h1 { font-size: 28px; }
+dialog.keyadd .sp { flex: 1; }
+
+@media (max-width: 1040px) {
+  .join h1 { font-size: 30px; }
+}

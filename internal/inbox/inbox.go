@@ -82,6 +82,15 @@ func Each(dir string, take func(note []byte) error) error {
 // Bad is what take returns for a note that will never work.
 var Bad = errors.New("bad note")
 
+// Own makes a folder nobody else can plant or read anything in, and refuses
+// one that somebody else got to first.
+func Own(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	return private(dir)
+}
+
 // private makes sure nobody else can plant or read notes.
 func private(dir string) error {
 	info, err := os.Lstat(dir)

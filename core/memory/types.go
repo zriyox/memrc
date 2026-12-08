@@ -146,7 +146,14 @@ type Draft struct {
 	Quote     string
 	Agent     string
 	Thread    string
+	Team      string // who else it's for: ForProject, ForTeam, or nobody
 }
+
+// Who else a memory can be for.
+const (
+	ForProject = "project" // colleagues who work on the same project
+	ForTeam    = "team"    // all of them
+)
 
 // tidy cleans a draft up and says what's wrong with it, if anything.
 func (d *Draft) tidy(notSecret bool) error {
