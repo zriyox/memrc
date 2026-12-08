@@ -9,6 +9,7 @@ import (
 	"github.com/zriyox/memrc/core/commit"
 	"github.com/zriyox/memrc/core/memory"
 	"github.com/zriyox/memrc/core/team"
+	"github.com/zriyox/memrc/internal/gitinfo"
 )
 
 // shelf is what a team shares about one project. One without a name is for all
@@ -51,6 +52,7 @@ type docView struct {
 	Rev     int64  `json:"rev"`
 	Stale   string `json:"stale"`
 	Commit  string `json:"commit"`
+	Branch  string `json:"branch"` // the one checked out, if the code differs
 }
 
 // noteView is a memory the team shares.
@@ -60,6 +62,7 @@ type noteView struct {
 	Mine   bool   `json:"mine"`
 	Stale  string `json:"stale"`
 	Commit string `json:"commit"`
+	Branch string `json:"branch"`
 	Wrote  string `json:"wrote"` // what we wrote, if someone was faster
 }
 
@@ -175,9 +178,12 @@ func viewDoc(ctx context.Context, app *core.App, d team.Doc) (docView, error) {
 	if err != nil {
 		return docView{}, err
 	}
-	v := docView{d.ID, d.Title, d.Body, p.ID, d.Map, d.Who, d.At, d.Rev, staleness(app.Team.Label(ctx, d, p.Root)), ""}
+	v := docView{d.ID, d.Title, d.Body, p.ID, d.Map, d.Who, d.At, d.Rev, staleness(app.Team.Label(ctx, d, p.Root)), "", ""}
 	if d.Mark != nil {
 		v.Commit = abbreviated(d.Mark.Commit)
+	}
+	if v.Stale != "" {
+		v.Branch = gitinfo.Branch(ctx, p.Root)
 	}
 	return v, nil
 }
@@ -232,6 +238,9 @@ func (a *API) TeamNote(id string) (noteView, error) {
 		v.Who, v.Mine = x.Who, x.Mine
 		if p, err := app.Projects.Get(ctx, v.ProjectID); err == nil && p.Root != "" {
 			v.Stale, v.Commit = app.Team.State(ctx, p.Root, x)
+			if v.Stale != "" {
+				v.Branch = gitinfo.Branch(ctx, p.Root)
+			}
 		}
 		conflicts, err := app.Team.Conflicts(ctx)
 		for _, c := range conflicts {

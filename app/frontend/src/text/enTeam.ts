@@ -24,6 +24,7 @@ export const enTeam = {
   putAway: 'Put away',
   codeChanged: 'The code has changed since, so this may be out of date',
   codeMissing: "The branch you're on doesn't have this change yet. It may be on another one",
+  codeMissingOn: "You're on {branch}, which doesn't have this change yet. It may be on another branch",
   teamMark: 'Team',
   needTitle: 'It needs a title',
   markdownHint: 'Markdown works',

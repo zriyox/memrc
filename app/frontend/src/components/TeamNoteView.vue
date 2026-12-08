@@ -41,7 +41,7 @@ const id = () => props.note.id
     <button v-if="note.mine" class="btn" type="button" @click="act(() => api.shareMemory(id(), false), t('unshared'), true)">{{ t('unshare') }}</button>
     <button class="btn" type="button" @click="act(() => api.archiveMemory(id()), t('archived'), true)">{{ t('archive') }}</button>
   </div>
-  <StaleNote :stale="note.stale" :commit="note.commit" />
+  <StaleNote :stale="note.stale" :commit="note.commit" :branch="note.branch" />
   <div v-if="note.wrote" class="clash" role="note">
     <p>{{ t('clash') }}</p>
     <blockquote>{{ note.wrote }}</blockquote>

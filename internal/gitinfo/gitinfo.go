@@ -64,6 +64,16 @@ func Name(ctx context.Context, dir string) string {
 	return strings.TrimSpace(out)
 }
 
+// Branch is the name of the branch that's checked out, empty if it's none of
+// them: a commit by itself, or no repository.
+func Branch(ctx context.Context, dir string) string {
+	out, err := git(ctx, dir, nil, "symbolic-ref", "--short", "-q", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
 // Head is the commit that's checked out, empty if there's none.
 func Head(ctx context.Context, dir string) string {
 	out, err := git(ctx, dir, nil, "rev-parse", "--verify", "-q", "HEAD")

@@ -224,6 +224,7 @@ export interface TeamDoc {
   rev: number
   stale: '' | 'stale' | 'absent'
   commit: string
+  branch?: string
 }
 
 export interface TeamNote extends MemoryFull {
@@ -231,6 +232,7 @@ export interface TeamNote extends MemoryFull {
   mine: boolean
   stale: '' | 'stale' | 'absent'
   commit: string
+  branch?: string
   wrote: string
 }
 

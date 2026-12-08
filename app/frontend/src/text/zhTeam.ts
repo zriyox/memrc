@@ -24,6 +24,7 @@ export const zhTeam = {
   putAway: '收起',
   codeChanged: '代码后来改过，可能过时了',
   codeMissing: '你现在这个分支的代码里还没有这个改动，它可能在别的分支上',
+  codeMissingOn: '你现在在 {branch} 分支，这里还没有这个改动，它可能在别的分支上',
   teamMark: '团队',
   needTitle: '写个标题',
   markdownHint: '可以用 Markdown',
