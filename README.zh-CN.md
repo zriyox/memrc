@@ -143,18 +143,19 @@ flowchart LR
 
 ## 团队
 
-一个团队对应一台 `memrc-server`，同事都连接到它。安装需要 Go 1.27：
+一个团队对应一台 `memrc-server`，同事都连接到它。它只有一个文件，和客户端一起放在[发布页](https://github.com/zriyox/memrc/releases/latest)：`memrc-server-linux-x64`、`-linux-arm64`、`-macos-arm64`、`-macos-x64`、`-windows-x64.exe`、`-windows-arm64.exe`。
 
 ```bash
-go install github.com/zriyox/memrc/cmd/memrc-server@latest
-memrc-server          # 启动后会打印同事要填的地址
+curl -L -o memrc-server https://github.com/zriyox/memrc/releases/latest/download/memrc-server-linux-x64
+chmod +x memrc-server
+./memrc-server        # 启动后会打印同事要填的地址
 ```
 
 1. 在一台长期开机的电脑上启动。内网使用无需其他配置，它会打印 `http://<地址>:8787`。
 2. 每位同事打开 memrc，进入「团队」，粘贴地址，勾选要共享的仓库，填写自己的称呼。
 3. 此后，AI 保存的与共享仓库有关的内容会同步给同事的 AI；与个人或本机有关的内容仍只保存在本机。
 
-需要从公网访问时，使用 `memrc-server -public <地址> -password <密码>` 启动。它会自行生成证书，并打印一行内容供同事粘贴。
+需要从公网访问时，使用 `./memrc-server -public <地址> -password <密码>` 启动。它会自行生成证书，并打印一行内容供同事粘贴。
 
 > [!NOTE]
 > 知道地址（以及密码，如已设置）的人都可以加入。移除成员后，对方仍可用原密码重新加入，移除时请同时更换密码。加入审批功能在计划中。

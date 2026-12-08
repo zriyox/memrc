@@ -144,18 +144,19 @@ flowchart LR
 
 ## Teams
 
-A team is one `memrc-server` that colleagues connect to. It needs Go 1.27 to install:
+A team is one `memrc-server` that colleagues connect to. It's a single file, on the [releases page](https://github.com/zriyox/memrc/releases/latest) next to the app: `memrc-server-linux-x64`, `-linux-arm64`, `-macos-arm64`, `-macos-x64`, `-windows-x64.exe` and `-windows-arm64.exe`.
 
 ```bash
-go install github.com/zriyox/memrc/cmd/memrc-server@latest
-memrc-server          # prints the address colleagues connect to
+curl -L -o memrc-server https://github.com/zriyox/memrc/releases/latest/download/memrc-server-linux-x64
+chmod +x memrc-server
+./memrc-server        # prints the address colleagues connect to
 ```
 
 1. Start it on a computer that stays on. In an office network that's all: it prints `http://<address>:8787`.
 2. Everyone opens memrc, goes to **Team**, pastes the address, picks the repositories to share and says what they're called.
 3. From then on, what an AI saves about a shared repository reaches the colleagues' AIs. What's about you or your computer stays with you.
 
-To reach it from the internet, start it with `memrc-server -public <address> -password <password>`. It makes its own certificate and prints one line for colleagues to paste.
+To reach it from the internet, start it with `./memrc-server -public <address> -password <password>`. It makes its own certificate and prints one line for colleagues to paste.
 
 > [!NOTE]
 > Anyone who has the address, and the password if you set one, can join. Removing someone doesn't keep them from joining again with the same password, so change it when you do. Approving who joins is planned.

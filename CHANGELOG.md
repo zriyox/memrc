@@ -2,7 +2,7 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
-## Next
+## 0.2.0
 
 - Memories read like documents: contents on the left, the text on the right.
 - Search finds other forms of a word and ignores filler words.
@@ -20,6 +20,7 @@ Every version says what's new in English and in Chinese. The app shows its users
 - A password typed for one team's address is never sent to another, and never shows in another box.
 - What you're typing into a team document survives the page reloading underneath.
 - Unlinking Claude works even if Claude had never remembered anything.
+- `memrc-server` is on the releases page for Linux, macOS and Windows. No need to build it.
 
 ### 中文
 
@@ -39,6 +40,7 @@ Every version says what's new in English and in Chinese. The app shows its users
 - 给一个团队地址输的密码，不会发到别的地址，也不会出现在别的输入框里。
 - 正在写的团队文档，页面在后面刷新也不会丢。
 - Claude 从没存过记忆的人，也能正常退出 Claude 接入了。
+- `memrc-server` 放到发布页了，Linux、macOS、Windows 都有，不用自己编译。
 
 ## 0.1.2
 

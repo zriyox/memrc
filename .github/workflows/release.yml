@@ -38,9 +38,10 @@ jobs:
         run: |
           for arch in amd64 arm64; do ARCH=$arch VERSION=${TAG#v} scripts/build-windows.sh; done
           for f in dist/*-setup.exe; do printf '%s' "$SIGN_KEY" | go run scripts/sign.go "${TAG#v}" "$f"; done
+          VERSION=${TAG#v} scripts/build-server.sh
           cp notes.md dist/
       - uses: actions/upload-artifact@v7
-        with: { name: windows, path: "dist/*-setup.exe*\ndist/notes.md", if-no-files-found: error }
+        with: { name: windows, path: "dist/*-setup.exe*\ndist/memrc-server-*\ndist/notes.md", if-no-files-found: error }
 
   mac:
     runs-on: ${{ inputs.mac || 'macos-15' }}
@@ -78,5 +79,6 @@ jobs:
         run: |
           cd dist && ls -l
           [ "$(ls *.dmg *-setup.exe *.sig | wc -l)" -eq 8 ] || { echo "::error::Something is missing."; exit 1; }
-          sha256sum *.dmg *-setup.exe > SHA256SUMS
-          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag *.dmg *-setup.exe *.sig SHA256SUMS --title "memrc ${TAG#v}" --notes-file notes.md
+          [ "$(ls memrc-server-* | wc -l)" -eq 6 ] || { echo "::error::A memrc-server is missing."; exit 1; }
+          sha256sum *.dmg *-setup.exe memrc-server-* > SHA256SUMS
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag *.dmg *-setup.exe *.sig memrc-server-* SHA256SUMS --title "memrc ${TAG#v}" --notes-file notes.md

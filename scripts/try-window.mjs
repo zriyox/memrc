@@ -72,7 +72,8 @@ try {
   ok('the welcome can be clicked through')
   await picture('2-home')
 
-  const pages = { memories: '.tree .it', keys: '.page.keys .acts', activity: '.ev', connections: '.card .sw' }
+  // In the order they're in on the left, after home.
+  const pages = { memories: '.tree .it', team: '.join', keys: '.ends .it', activity: '.ev', connections: '.card .sw' }
   for (const [i, [name, selector]] of Object.entries(pages).entries()) {
     await run(`document.querySelectorAll('.rail button')[${i + 1}].click()`)
     await see(selector)
@@ -89,7 +90,7 @@ try {
   if (!(await run(`return document.querySelector('.ev.use').innerText`)).includes('Codex')) throw new Error('it should say who read it')
   await picture('8-used')
   ok('what AIs read')
-  await run(`document.querySelectorAll('.rail button')[4].click()`)
+  await run(`document.querySelectorAll('.rail button')[5].click()`)
   await see('.card .sw')
 
   await click('.card .sw')
