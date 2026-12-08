@@ -16,7 +16,9 @@ export const en: Record<keyof typeof zh, string> = {
 
   seek: 'What was it again?',
   tagline: 'One long-term memory for all your agents. One place to see where your keys went.',
-  latest: 'Latest',
+  latest: 'Lately',
+  homeSaved: 'Saved',
+  homeUsed: '{who} read',
   keyWent: 'Where keys went',
   all: 'All',
   toAll: 'All →',

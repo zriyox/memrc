@@ -85,3 +85,12 @@
 .tree .items > h2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mid); font: 400 11px/1.5 var(--sans); }
 .it.notes { margin-top: 6px; }
 .sheet .md > :not(.md-table) { max-width: 720px; }
+
+/* A repository, the sorts of things it has if there are several, and the
+   things. Each step in is a small one. */
+.it.sec { padding-left: 20px; }
+.it.sec span { color: var(--mid); font-size: 12.5px; font-weight: 500; }
+.it.leaf { padding-left: 32px; }
+.it.only { padding-left: 20px; }
+.it.leaf svg, .it.only svg { width: 13px; height: 13px; }
+.it.repo.whole { margin-bottom: 4px; }
