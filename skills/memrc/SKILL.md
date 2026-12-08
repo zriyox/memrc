@@ -8,7 +8,7 @@ Talk to the user in their own words: "got it", "last time you decided …". Don'
 ## Look up
 
 - A title from the list fits? `memrc show m12` before you act.
-- None does? Search once, with every wording it could be under: `memrc recall "install packages pnpm npm 装包 依赖"`. It covers every project.
+- None does? Search once, with every wording it could be under: `memrc recall "install packages pnpm npm 装包 依赖"`. It covers every project. If it says more matched and none fits, look at those too.
 - "I told you before" · 之前说过: look it up, don't guess. "How do you know?" · 你怎么知道的: say when, and quote them. "Forget it" · 忘掉: `memrc archive m12`
 
 ## Save

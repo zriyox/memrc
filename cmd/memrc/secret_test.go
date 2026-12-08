@@ -115,7 +115,11 @@ func TestKeyNeverLeaks(t *testing.T) {
 
 	for _, args := range [][]string{
 		{"secret", "run", "Voice API", "--note", "print it", "--", "sh", "-c", "echo $FISH_API_KEY; echo $FISH_API_KEY >&2"},
-		{"secret", "list"}, {"secret", "list", "--json"}, {"secret", "trace", "Voice API", "--json"}, {"log"}, {"index"},
+		{"secret", "list"},
+		{"secret", "list", "--json"},
+		{"secret", "trace", "Voice API", "--json"},
+		{"log"},
+		{"index"},
 		{"secret", "run", "Voice API", "--note", "fail", "--", "no-such-command"},
 	} {
 		if out, _ := b.run(args...); strings.Contains(out, old) {

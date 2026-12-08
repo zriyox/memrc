@@ -392,3 +392,23 @@ func TestRecall(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestASearchSaysWhenThereIsMore(t *testing.T) {
+	b := newBox(t)
+	for i := range 12 {
+		b.ok("add", "--title", fmt.Sprintf("the deploy branch, rule %d", i), "--body", fmt.Sprintf("about deploying, part %d", i), "--new")
+	}
+	out := b.ok("recall", "deploy branch")
+	if got := strings.Count(out, "the deploy branch"); got != 8 {
+		t.Fatalf("%d shown, not 8:\n%s", got, out)
+	}
+	if !strings.Contains(out, "More matched") || !strings.Contains(out, "-n 20") {
+		t.Fatalf("it didn't say there are more:\n%s", out)
+	}
+	if out := b.ok("recall", "deploy branch", "-n", "20"); strings.Count(out, "the deploy branch") != 12 || strings.Contains(out, "More matched") {
+		t.Fatalf("all twelve, and nothing more to say:\n%s", out)
+	}
+	if out := b.ok("recall", "rule 3"); strings.Contains(out, "More matched") && strings.Count(out, "the deploy branch") < 8 {
+		t.Fatalf("more than it showed room for:\n%s", out)
+	}
+}
