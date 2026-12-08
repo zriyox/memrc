@@ -59,7 +59,7 @@ const codes: Record<string, Key> = {
   busy: 'errBusy', changed: 'errChanged', gone: 'errGone', newer: 'errNewer', readOnly: 'errReadOnly', claude: 'errClaude',
   later: 'errLater', duplicate: 'errDuplicate', pinFull: 'errPinFull', looksSecret: 'errLooksSecret', unreadable: 'errUnreadable',
   missing: 'errMissing', taken: 'errTaken', exposed: 'errExposed', noKey: 'errNoKey', loose: 'errLoose', tampered: 'errTampered', offline: 'errOffline', notClaude: 'errNotClaude', untrusted: 'errUntrusted',
-  address: 'errAddress', teamOffline: 'errTeamOffline', notSame: 'errNotSame', alreadyIn: 'errAlreadyIn', repoTaken: 'errRepoTaken', noRemote: 'errNoRemote', noTeam: 'errNoTeam', personal: 'errPersonal', noHistory: 'errNoHistory',
+  address: 'errAddress', teamOffline: 'errTeamOffline', notSame: 'errNotSame', alreadyIn: 'errAlreadyIn', repoTaken: 'errRepoTaken', elsewhere: 'errElsewhere', noRemote: 'errNoRemote', noTeam: 'errNoTeam', personal: 'errPersonal', noHistory: 'errNoHistory',
   shallow: 'errShallow', askFirst: 'errAskFirst', whichEnv: 'errWhichEnv', teamPassword: 'errTeamPassword', removed: 'errRemoved', slowDown: 'errSlowDown', notAdmin: 'errNotAdmin', outside: 'errOutside',
 }
 

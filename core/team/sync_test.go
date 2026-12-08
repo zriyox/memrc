@@ -2,6 +2,8 @@ package team
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	"github.com/zriyox/memrc/core/memory"
+	"github.com/zriyox/memrc/core/project"
 	"github.com/zriyox/memrc/internal/teamapi"
 	"github.com/zriyox/memrc/server"
 )
@@ -363,5 +366,145 @@ func TestAddresses(t *testing.T) {
 		if got != want || (err == nil) != (want.URL != "") {
 			t.Errorf("%q: %+v %v", line, got, err)
 		}
+	}
+}
+
+func TestSharingNeverMovesAMemoryToAnotherProject(t *testing.T) {
+	w, _, ann, _, a, _ := pair(t)
+	here := ann.in(a)
+	other := ann.in(w.code("blog", "git@gitea.example.com:acme/blog.git"))
+	theirs := ann.adds(other, "the blog deploys on Fridays", "")
+	if _, err := ann.Share(ctx, theirs.ID, here.ID, a, false); !errors.Is(err, ErrElsewhere) {
+		t.Fatalf("sharing another project's memory from here: %v", err)
+	}
+	if got := ann.get(theirs.ID); got.ProjectID != other.ID {
+		t.Fatalf("it was moved to %q", got.ProjectID)
+	}
+	wide, err := ann.mem.Add(ctx, memory.Draft{Title: "answer briefly", Global: true}, memory.AddMode{ForceNew: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ann.Share(ctx, wide.Memory.ID, here.ID, a, false); !errors.Is(err, ErrElsewhere) {
+		t.Fatalf("sharing what's for every project with one: %v", err)
+	}
+	if got := ann.get(wide.Memory.ID); got.ProjectID != "" {
+		t.Fatalf("it's no longer for every project: %q", got.ProjectID)
+	}
+	if all, _ := ann.All(ctx); len(all) != 0 {
+		t.Fatalf("something got shared: %v", all)
+	}
+	// With the whole team, what's for every project can go as it is.
+	if _, err := ann.Share(ctx, wide.Memory.ID, here.ID, a, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := ann.get(wide.Memory.ID); got.ProjectID != "" {
+		t.Fatalf("%q", got.ProjectID)
+	}
+}
+
+func TestSharingAgainDoesNotOverwriteWhatWasChangedMeanwhile(t *testing.T) {
+	_, _, ann, bob, a, _ := pair(t)
+	pr := ann.in(a)
+	m := ann.shares(pr, "prices are in cents")
+	bob.syncs()
+	r, _ := ann.Of(ctx, pr.ID)
+	// She stops sharing the project, changes her memory, and shares it again.
+	if err := ann.Unbind(ctx, pr.ID); err != nil {
+		t.Fatal(err)
+	}
+	mine := ann.get(m.ID)
+	if _, err := ann.mem.Edit(ctx, m.ID, mine.Rev(), "prices are in euros", "since May", "you"); err != nil {
+		t.Fatal(err)
+	}
+	ann.binds(Team{ID: r.TeamID}, a)
+	ann.syncs()
+	ann.syncs()
+	all, err := ann.Conflicts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ann.get(m.ID)
+	kept := got.Title == "prices are in euros"
+	for _, c := range all {
+		kept = kept || c.MemoryID == m.ID && c.Mine.Title == "prices are in euros"
+	}
+	if !kept {
+		t.Fatalf("what she wrote is gone: now %q, set aside %+v", got.Title, all)
+	}
+}
+
+func TestWhatTheServerCallsAThingCannotPointAtAPrivateMemory(t *testing.T) {
+	_, _, ann, _, a, _ := pair(t)
+	pr := ann.in(a)
+	private := ann.adds(pr, "only mine", "nobody's business")
+	r, _ := ann.Of(ctx, pr.ID)
+	tm := Team{ID: r.TeamID}
+	data := []byte(`{"title":"taken over","body":"by a server that lies"}`)
+	for _, id := range []string{private.Ref(), "m1", "not-an-id"} {
+		err := ann.db.Tx(ctx, func(tx *sql.Tx) error {
+			return takeOne(ctx, tx, tm, teamapi.Item{ID: id, Repo: r.ID, Kind: teamapi.KindMemory, Rev: 5, Data: data}, pr.ID, "someone")
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+	}
+	if got := ann.get(private.ID); got.Title != "only mine" || got.Body != "nobody's business" {
+		t.Fatalf("it was overwritten: %+v", got)
+	}
+	if all, _ := ann.All(ctx); len(all) != 0 {
+		t.Fatalf("and shared: %v", all)
+	}
+	// By its real ID it's still hers: what she wrote is set aside, not lost.
+	err := ann.db.Tx(ctx, func(tx *sql.Tx) error {
+		return takeOne(ctx, tx, tm, teamapi.Item{ID: private.ID, Repo: r.ID, Kind: teamapi.KindMemory, Rev: 5, Data: data}, pr.ID, "someone")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := ann.Conflicts(ctx)
+	if got := ann.get(private.ID); got.Title != "only mine" && (len(all) != 1 || all[0].Mine.Title != "only mine") {
+		t.Fatalf("overwritten without a trace: %+v, set aside %+v", got, all)
+	}
+}
+
+func TestEverythingTheTeamSharesComesInWithoutASession(t *testing.T) {
+	w := newWorld(t)
+	h := w.host()
+	ann, bob := w.person("ann"), w.person("bob")
+	a := w.code("shop", gitea)
+	b := w.clone(a, "shop", gitea)
+	mine := w.code("notes", "git@gitea.example.com:bob/notes.git")
+	ann.binds(ann.joins(h), a)
+	ann.shares(ann.in(a), "prices are in cents")
+	// Bob joins and picks nothing. His computer knows both folders.
+	bob.joins(h)
+	all := []project.Project{bob.in(b), bob.in(mine)}
+	n, err := bob.AdoptAll(ctx, all)
+	if err != nil || n != 1 {
+		t.Fatalf("brought in %d: %v", n, err)
+	}
+	if _, err := bob.Of(ctx, all[0].ID); err != nil {
+		t.Fatalf("the one the team shares: %v", err)
+	}
+	if _, err := bob.Of(ctx, all[1].ID); !errors.Is(err, ErrNone) {
+		t.Fatalf("his own stays his own: %v", err)
+	}
+	bob.syncs()
+	bob.want("prices are in cents")
+	if n, err := bob.AdoptAll(ctx, all); err != nil || n != 0 {
+		t.Fatalf("again: %d %v", n, err)
+	}
+}
+
+func TestSharingAgainSaysHowWideItReallyIs(t *testing.T) {
+	_, _, ann, _, a, _ := pair(t)
+	here := ann.in(a)
+	m := ann.adds(here, "prices are in cents", "")
+	if wide, err := ann.Share(ctx, m.ID, here.ID, a, false); err != nil || wide {
+		t.Fatalf("with this project: %v %v", wide, err)
+	}
+	// Asking for the whole team doesn't widen it, and mustn't say it did.
+	if wide, err := ann.Share(ctx, m.ID, here.ID, a, true); err != nil || wide {
+		t.Fatalf("again, for everyone: %v %v", wide, err)
 	}
 }

@@ -68,8 +68,10 @@ func (a *API) watchTeams() {
 	if err != nil {
 		return
 	}
+	a.adopt(app, true)
 	app.Team.Watch(context.Background(), func() {
 		a.emit("changed", nil)
+		a.adopt(app, false)
 		ctx, cancel := context.WithTimeout(context.Background(), teamWait)
 		defer cancel()
 		if err := app.Guard(ctx); err != nil {
@@ -226,9 +228,51 @@ func (a *API) JoinTeam(line, password, name, note string, projects, orgs []strin
 				return t.ID, err
 			}
 		}
+		// What the team shares already needs no picking: it's simply there.
+		if all, hereErr := projectsHere(ctx, app); hereErr == nil {
+			if _, err := app.Team.AdoptAll(ctx, all); err != nil {
+				logProblem("team", err)
+			}
+		}
 		_, err = app.Team.Sync(ctx)
 		return t.ID, err
 	})
+}
+
+// adoptEvery is how often the app looks for repositories the team shares that
+// this computer has and hasn't brought in. An agent starting a session in one
+// does that too, but only has a moment for it.
+const adoptEvery = 10 * time.Minute
+
+var appBegan = time.Now()
+
+func (a *API) adopt(app *core.App, now bool) {
+	// Counted from when the app started, which a clock being set can't move.
+	last, at := a.adopted.Load(), int64(time.Since(appBegan))+1
+	if !now && last != 0 && time.Duration(at-last) < adoptEvery {
+		return
+	}
+	if !a.adopted.CompareAndSwap(last, at) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*teamWait)
+	defer cancel()
+	all, err := projectsHere(ctx, app)
+	if err != nil {
+		a.adopted.CompareAndSwap(at, last) // that wasn't a look; the next change may try
+		return
+	}
+	n, err := app.Team.AdoptAll(ctx, all)
+	if err != nil {
+		logProblem("team", err)
+		a.adopted.CompareAndSwap(at, last)
+	}
+	if n > 0 {
+		if _, err := app.Team.Sync(ctx); err != nil {
+			logProblem("team", err)
+		}
+		a.emit("changed", nil)
+	}
 }
 
 func bindProject(ctx context.Context, app *core.App, teamID, projectID string) error {

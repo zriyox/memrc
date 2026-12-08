@@ -27,6 +27,7 @@ export const enTeam = {
   codeMissing: "The branch you're on doesn't have this change yet. It may be on another one",
   codeMissingOn: "You're on {branch}, which doesn't have this change yet. It may be on another branch",
   teamMark: 'Team',
+  teamMarkTip: 'Shared with the team: colleagues’ AIs see it too',
   needTitle: 'It needs a title',
   markdownHint: 'Markdown works',
   unshare: 'Stop sharing',

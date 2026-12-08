@@ -110,7 +110,7 @@ export const demo: Api = {
     find(memories, id).pinned = on
     version++
   },
-  uses: async () => live().slice(0, 4).map((m, i) => ({ memory: m.id, title: m.title, agent: ['claude', 'codex', 'gemini', ''][i]!, project: m.project, times: i === 1 ? 3 : 1, at: now - i * day * 0.4 })),
+  uses: async () => live().slice(0, 4).map((m, i) => ({ team: m.team, memory: m.id, title: m.title, agent: ['claude', 'codex', 'gemini', ''][i]!, project: m.project, times: i === 1 ? 3 : 1, at: now - i * day * 0.4 })),
   events: async () => copy({ items: events, next: '' }),
   undo: async (id) => {
     const e = events.find((x) => x.id === id) ?? fail('gone')

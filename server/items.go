@@ -19,6 +19,7 @@ import (
 
 const (
 	pageSize  = 500
+	pageBytes = 8 << 20          // a quarter of what a client is willing to read
 	pulse     = 25 * time.Second // keeps routers from closing a quiet connection
 	maxScopes = 5000
 	maxBox    = 256 << 10
@@ -194,6 +195,7 @@ func (s *Server) sync(r *http.Request, m member) (any, error) {
 		return nil, err
 	}
 	out := teamapi.Changes{Items: []teamapi.Item{}, Denied: denied}
+	size := 0
 	for _, repo := range may {
 		room := pageSize - len(out.Items)
 		items, err := after(r.Context(), s.db.Read(), repo, in.At[repo], room+1)
@@ -203,7 +205,20 @@ func (s *Server) sync(r *http.Request, m member) (any, error) {
 		if len(items) > room {
 			items, out.More = items[:room], true
 		}
-		out.Items = append(out.Items, items...)
+		// A page is also only so heavy: a client reads no more than it trusts,
+		// and one it can't read it would ask for again, for ever.
+		for _, it := range items {
+			// As heavy as it is on the way out, where < and & grow sixfold.
+			sent, err := json.Marshal(it)
+			if err != nil {
+				return nil, err
+			}
+			if size += len(sent); size > pageBytes && len(out.Items) > 0 {
+				out.More = true
+				return out, nil
+			}
+			out.Items = append(out.Items, it)
+		}
 	}
 	return out, nil
 }

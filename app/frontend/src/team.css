@@ -62,3 +62,4 @@ dialog.keyadd .sp { flex: 1; }
 /* What colleagues have too. */
 .tm { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 5px; background: var(--soft); color: var(--accent); font: 500 11px/1.6 var(--sans); font-style: normal; }
 .it .tm { flex: none; margin-right: 0; }
+.by .tm { margin-left: 8px; }

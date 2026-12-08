@@ -28,6 +28,10 @@ var (
 	ErrNone = errors.New("this project isn't shared with a team")
 	// ErrAlready means we've joined that team before.
 	ErrAlready = errors.New("you're already in that team")
+	// ErrElsewhere means a memory isn't this project's to share. Sharing never
+	// moves one: what's another project's stays there, and what's for every
+	// project of the user's stays that.
+	ErrElsewhere = errors.New("that memory isn't this project's; share it from its own project, or with the whole team if it's for every project")
 	// ErrTaken means the project is shared with another team.
 	ErrTaken = errors.New("this project is shared with another team already")
 	// ErrNoRemote means there's no telling which repository a folder is.

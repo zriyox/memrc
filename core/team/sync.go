@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/zriyox/memrc/core/memory"
 	"github.com/zriyox/memrc/internal/teamapi"
 )
@@ -297,8 +298,13 @@ func (s *Service) people(ctx context.Context, c *teamapi.Client, t Team, items [
 }
 
 func takeOne(ctx context.Context, tx *sql.Tx, t Team, it teamapi.Item, project, who string) error {
+	// What a server calls a thing is only ever its own name for it: never a
+	// number like m12, which would be whatever memory has that number here.
+	if _, err := uuid.Parse(it.ID); err != nil {
+		return nil
+	}
 	have, err := sharedBy(ctx, tx, "item_id", it.ID)
-	if err != nil || have != nil && have.rev >= it.Rev {
+	if err != nil || have != nil && (have.rev >= it.Rev || have.teamID != t.ID) {
 		return err
 	}
 	if have == nil && it.Gone {
@@ -318,6 +324,14 @@ func takeOne(ctx context.Context, tx *sql.Tx, t Team, it teamapi.Item, project, 
 		if err := keepMine(ctx, tx, *have, it); err != nil {
 			return err
 		}
+	} else if _, err := memory.InTx(ctx, tx, it.ID); err == nil {
+		// One of ours from before, shared again. Whatever was written since
+		// is set aside like any other clash, not written over.
+		if err := keepMine(ctx, tx, shared{memoryID: it.ID}, it); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, memory.ErrNotFound) {
+		return err
 	}
 	id, err := memory.Receive(ctx, tx, memory.Received{
 		ID: x.memoryID, ProjectID: project, Title: said.Title, Summary: said.Summary,

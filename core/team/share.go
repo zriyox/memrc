@@ -42,6 +42,13 @@ func (s *Service) Share(ctx context.Context, ref, projectID, root string, wide b
 	if wide {
 		home = ""
 	}
+	if have, err := sharedBy(ctx, s.db.Read(), "memory_id", m.ID); err != nil || have != nil {
+		// It's shared already, and stays where it is: say how wide that is.
+		return have != nil && have.repo == "", err
+	}
+	if m.ProjectID != projectID && (m.ProjectID != "" || !wide) {
+		return false, ErrElsewhere
+	}
 	if m.ProjectID != home {
 		if _, err := memory.New(s.db).SetScope(ctx, m.ID, home, "you"); err != nil {
 			return false, err

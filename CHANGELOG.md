@@ -2,6 +2,26 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.2
+
+- Repositories the team shares come in by themselves: when you join, when the app starts, and every ten minutes after. A session that brings one in gets the time it needs, on Windows too.
+- A team memory an AI read is marked as the team's on the home page and in activity. So is one that's open.
+- Sharing a memory never moves it to another project.
+- A team page written offline that someone else changed first is kept beside theirs.
+- Sharing a project again doesn't write over what you changed meanwhile. It's set aside for you to settle.
+- A team with dozens of very long memories no longer leaves newcomers stuck while syncing. Needs memrc-server 0.2.2.
+- A server can't reach a private memory by calling something by its number.
+
+### 中文
+
+- 团队共享的仓库会自己接上：加入时、打开客户端时、之后每 10 分钟查一次。AI 开会话时第一次接上仓库也给足了时间，Windows 上也一样。
+- AI 用到的团队记忆，在首页和动态里会带「团队」标记。打开的记忆也会。
+- 分享记忆不会再把它挪到别的项目。
+- 离线写的团队文档，如果别人先改了，你写的会另存一份放在旁边，不会丢。
+- 重新共享一个项目，不会覆盖你这期间改过的内容，会放到一边等你决定。
+- 团队里有几十条很长的记忆时，新加入的人同步不会再卡住。需要 memrc-server 0.2.2。
+- 服务器不能再用编号指到你的私有记忆。
+
 ## 0.2.1
 
 - Team documents show their tables, with headings of different sizes. Wide tables use the whole page.

@@ -63,6 +63,7 @@ var codes = []struct {
 	{team.ErrNotSame, "notSame"},
 	{team.ErrAlready, "alreadyIn"},
 	{team.ErrTaken, "repoTaken"},
+	{team.ErrElsewhere, "elsewhere"},
 	{team.ErrNoRemote, "noRemote"},
 	{team.ErrNone, "noTeam"},
 	{team.ErrNoTeam, "noTeam"},
