@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -434,5 +435,53 @@ func TestSomeoneWhoseAIJustTalkedToUsIsHere(t *testing.T) {
 	}
 	if got := here(); got["Bob"] || !got["Ann"] {
 		t.Fatalf("ten minutes without a word: %v", got)
+	}
+}
+
+func TestAnAnswerIsNeverTooBigToRead(t *testing.T) {
+	tm := start(t, Options{})
+	ann := tm.join("ann")
+	ann.want(200, "PUT", "/v1/repos", shop)
+	big := strings.Repeat("a long memory. ", 60_000) // about 900 KB
+	const many = 40
+	for i := range many {
+		data, _ := json.Marshal(teamapi.Memory{Title: fmt.Sprintf("big %d", i), Body: big, Kind: "project"})
+		ann.want(200, "PUT", "/v1/items", teamapi.Put{Item: teamapi.Item{ID: uuid.NewString(), Repo: shop.ID, Kind: teamapi.KindMemory, Data: data}, Proof: shop.Proof})
+	}
+	// Someone new asks for everything, a page at a time, as a client does.
+	at := map[string]int64{"": 0, shop.ID: 0}
+	got, pages := 0, 0
+	for {
+		var out teamapi.Changes
+		body, _ := json.Marshal(teamapi.Sync{At: at, Proofs: map[string]string{shop.ID: shop.Proof}})
+		r, _ := http.NewRequest("POST", tm.url+"/v1/sync", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Authorization", "Bearer "+ann.token)
+		a, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(a.Body)
+		a.Body.Close()
+		if len(raw) > 16<<20 {
+			t.Fatalf("a page of %d MB: more than a client reads", len(raw)>>20)
+		}
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		pages++
+		for _, it := range out.Items {
+			got++
+			at[it.Repo] = max(at[it.Repo], it.Seq)
+		}
+		if !out.More {
+			break
+		}
+		if len(out.Items) == 0 || pages > 100 {
+			t.Fatalf("stuck after %d pages with %d items", pages, got)
+		}
+	}
+	if got != many || pages < 2 {
+		t.Fatalf("%d items in %d pages", got, pages)
 	}
 }
