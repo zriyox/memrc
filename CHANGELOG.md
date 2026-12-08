@@ -1,11 +1,58 @@
 # Changelog
 
+Every version says what's new in English and in Chinese. The app shows its users the one they read.
+
+## Next
+
+- Memories read like documents: contents on the left, the text on the right.
+- Search finds other forms of a word and ignores filler words.
+- After an update, your AIs get the new instructions by themselves. The app also no longer says something's wrong.
+- What's new is in your language.
+- Search shows why it found something: the words light up, also inside the text. Half a word is enough, and the arrow keys work.
+- Teams: run memrc-server on one computer, and colleagues' AIs share memories, documents, keys and a map of the code. Only for the projects you pick.
+- `memrc doc` reads and writes the team's documents and its code map.
+- Keys read like documents, too, sorted into APIs, SSH and databases. Paste anything to add one.
+- When you say something a saved memory is clearly about, your AI is reminded of it, up to three, each once a conversation. Only when the title fits: better nothing than something beside the point.
+- When a long conversation is made shorter, your AI is told again what it was reminded of. In Claude Code, Codex and Gemini CLI.
+- Taking a memory back from the team no longer puts it away.
+- A key a colleague shares can't change how your programs run: fields named like `PATH` or `NODE_OPTIONS` are refused.
+- `memrc secret allow` takes the code a colleague's memrc shows, not their name. Anyone can pick a name.
+- A password typed for one team's address is never sent to another, and never shows in another box.
+- What you're typing into a team document survives the page reloading underneath.
+- Unlinking Claude works even if Claude had never remembered anything.
+
+### 中文
+
+- 记忆页改得像文档：左边目录，右边正文。
+- 搜索更准：词的变化也能搜到，口水词不算。
+- 更新之后，AI 那边的说明会自动换成新的，也不会再误报出错。
+- 更新说明有中文了。
+- 搜索会标明搜到了什么：对上的字标亮，正文里的也显示出来。词打一半也能搜，↑↓ 能选。
+- 团队：找一台电脑跑 memrc-server，同事的 AI 就共用记忆、文档、密钥和代码地图。只共享你勾的项目。
+- `memrc doc` 看、写团队的文档和代码地图。
+- 密钥页也改得像文档，按接口、SSH、数据库分。加密钥粘进去就行。
+- 你说的话明显跟哪条记忆有关，就提醒 AI 一下：最多 3 条，一次对话里每条只提一次。只看标题对不对得上，宁可不提，也不塞无关的。
+- 对话太长被压缩之后，会把之前提醒过的记忆再告诉 AI 一遍。Claude Code、Codex、Gemini CLI 都支持。
+- 把记忆从团队收回，不会再把它收起来了。
+- 同事分享的密钥改不了你电脑上程序的运行方式：字段名是 `PATH`、`NODE_OPTIONS` 这类的会被拒绝。
+- `memrc secret allow` 改成填同事 memrc 上显示的那串代码，不再认名字。名字谁都能起。
+- 给一个团队地址输的密码，不会发到别的地址，也不会出现在别的输入框里。
+- 正在写的团队文档，页面在后面刷新也不会丢。
+- Claude 从没存过记忆的人，也能正常退出 Claude 接入了。
+
 ## 0.1.2
 
 - On Windows, the app showed sample data instead of yours. If you have 0.1.0 there, please download this one: it can't update itself.
 - See which memories your AIs read, where and when. Click "Used this week".
 - What Codex reads counts as used, too.
 - It says Memrc under the icon.
+
+### 中文
+
+- Windows 上显示的是示例数据，不是你的，修好了。如果装的是 0.1.0，请重新下载这一版，它自己更新不了。
+- 能看到 AI 读了哪些记忆、在哪读的、什么时候。点「这周用过」。
+- Codex 读的也算用过。
+- 图标下面的名字改成了 Memrc。
 
 ## 0.1.0
 
@@ -14,3 +61,11 @@ The first release.
 - Claude Code, Codex and Gemini share one memory.
 - Keys pasted into a chat are encrypted, and you can see what they were used for.
 - An app for Mac and Windows, in English and Chinese, that tells you about new versions.
+
+### 中文
+
+第一版。
+
+- Claude Code、Codex、Gemini 共用一份记忆。
+- 聊天里贴的密钥会加密存起来，用在哪都能查到。
+- Mac 和 Windows 客户端，中英文，有新版会告诉你。

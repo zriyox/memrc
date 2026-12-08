@@ -57,6 +57,27 @@ func find(t *testing.T, s *Service, words, here string) string {
 	return strings.Join(refs, " ")
 }
 
+func TestFindsOtherFormsOfAWord(t *testing.T) {
+	s, m := setup(t)
+	want := save(t, m, memory.Draft{Global: true, Title: "Deployed from the release branch"})
+	save(t, m, memory.Draft{Global: true, Title: "Invoices are built at night"})
+	if got := find(t, s, "deploying releases", ""); got != want.Ref() {
+		t.Errorf("found %q, want %q", got, want.Ref())
+	}
+}
+
+func TestFillerWordsDontDecide(t *testing.T) {
+	s, m := setup(t)
+	save(t, m, memory.Draft{Global: true, Title: "What to do when you are not sure how it is done", Body: "What is it that you do, and how do you do it?"})
+	want := save(t, m, memory.Draft{Global: true, Title: "Cat food", Body: "The shelter is on Mill Road."})
+	if got := find(t, s, "where is the cat shelter", ""); got != want.Ref() {
+		t.Errorf("found %q, want only %q", got, want.Ref())
+	}
+	if got := find(t, s, "what to do", ""); got == "" {
+		t.Error("words that are all filler should still find something")
+	}
+}
+
 func TestTitleBeatsBody(t *testing.T) {
 	s, m := setup(t)
 	save(t, m, memory.Draft{ProjectID: "p1", Title: "别的事", Body: "顺便提到测试库"})
@@ -139,7 +160,7 @@ func TestStartupStaysSmall(t *testing.T) {
 		save(t, m, memory.Draft{ProjectID: "p1", Title: fmt.Sprintf("第 %d 条记忆，标题写得比较长一点点看看", i)})
 		save(t, m, memory.Draft{Global: i%2 == 0, ProjectID: "p1", Title: fmt.Sprintf("global %d", i), Summary: strings.Repeat("长", 70)})
 	}
-	b, err := s.Startup(ctx, &project.Project{ID: "p1", Name: "one"}, "memrc", nil)
+	b, err := s.Startup(ctx, &project.Project{ID: "p1", Name: "one"}, "memrc", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +189,7 @@ func TestPinnedAreAlwaysThere(t *testing.T) {
 	if !full {
 		t.Fatal("pinning never ran out of room")
 	}
-	b, err := s.Startup(ctx, nil, "memrc", nil)
+	b, err := s.Startup(ctx, nil, "memrc", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

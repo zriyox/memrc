@@ -52,6 +52,7 @@ export interface KeyRow {
   lastAt: number
   note: string
   words: string
+  kind: 'api' | 'ssh' | 'db'
 }
 
 export interface KeyParam {
@@ -146,7 +147,146 @@ export interface UseRow {
   at: number
 }
 
+export interface Member {
+  id: string
+  name: string
+  git: string
+  admin: boolean
+  online: boolean
+  seen: number
+}
+
+export interface TeamRepo {
+  project: string
+  id: string
+  name: string
+}
+
+export interface Team {
+  id: string
+  url: string
+  me: string
+  admin: boolean
+  trouble: string
+  members: Member[]
+  repos: TeamRepo[]
+  orgs: string[]
+}
+
+export interface Choice {
+  project: string
+  name: string
+  repo: string
+  known: boolean
+  why: string
+}
+
+export interface TeamLook {
+  password: boolean
+  name: string
+  choices: Choice[]
+}
+
+export interface Leaf {
+  id: string
+  title: string
+  kind: string
+  stale: '' | 'stale' | 'absent'
+}
+
+export interface Asking {
+  member: string
+  name: string
+  print: string
+}
+
+export interface Shelf {
+  project: string
+  name: string
+  team: string
+  docs: Leaf[]
+  maps: Leaf[]
+  memories: Leaf[]
+  keys: Leaf[]
+  waiting: Asking[]
+}
+
+export interface TeamDoc {
+  id: string
+  title: string
+  body: string
+  project: string
+  map: boolean
+  who: string
+  at: number
+  rev: number
+  stale: '' | 'stale' | 'absent'
+  commit: string
+}
+
+export interface TeamNote extends MemoryFull {
+  who: string
+  mine: boolean
+  stale: '' | 'stale' | 'absent'
+  commit: string
+  wrote: string
+}
+
+export interface TeamUse {
+  at: number
+  who: string
+  agent: string
+  what: 'used' | 'seen' | 'replaced' | 'shared'
+  env: string
+  note: string
+}
+
+export interface TeamKey {
+  id: string
+  name: string
+  kind: string
+  who: string
+  at: number
+  locked: boolean
+  print: string
+  envs: { name: string; params: KeyParam[] }[]
+  uses: TeamUse[]
+}
+
+export interface Pasted {
+  ok: boolean
+  kind: string
+  name: string
+  params: NewParam[]
+}
+
+export interface Piece {
+  text: string
+  hit?: boolean
+}
+
+// Why something was found.
+export interface Why {
+  name: Piece[]
+  snippet: Piece[]
+  in: '' | 'body' | 'summary' | 'quote'
+  all: boolean
+  words: string[]
+}
+
+export interface FoundRow extends MemoryRow, Why {}
+
+export interface TeamHit extends Why {
+  sort: 'doc' | 'note' | 'key'
+  project: string
+  id: string
+  kind: string
+  title: string
+}
+
 export interface Api {
+  find(q: string): Promise<{ items: FoundRow[]; total: number }>
+  findInTeam(q: string): Promise<TeamHit[]>
   version(): Promise<string>
   home(): Promise<Home>
   memories(q: string, scope: string, cursor: string): Promise<Page<MemoryRow>>
@@ -186,4 +326,35 @@ export interface Api {
   checkUpdate(now: boolean): Promise<Update>
   installUpdate(): Promise<void>
   onUpdate(fn: (p: { done: number; all: number }) => void): () => void
+  onChanged(fn: () => void): () => void
+  teams(): Promise<Team[]>
+  lookAtTeam(line: string, password: string): Promise<TeamLook>
+  joinTeam(line: string, password: string, name: string, note: string, projects: string[], orgs: string[]): Promise<string>
+  leaveTeam(id: string): Promise<void>
+  unlockTeam(id: string, password: string): Promise<void>
+  bindProject(team: string, project: string, on: boolean): Promise<void>
+  bindOrg(team: string, name: string, on: boolean): Promise<void>
+  nameMember(team: string, member: string, note: string): Promise<void>
+  removeMember(team: string, member: string): Promise<void>
+  handOver(team: string, member: string): Promise<void>
+  shareMemory(id: string, on: boolean): Promise<void>
+  teamChoices(team: string): Promise<Choice[]>
+  scanFolder(title: string): Promise<boolean>
+  stopFolder(): Promise<void>
+  onRepos(fn: (found: { items: Choice[]; ended: boolean }) => void): () => void
+  shelves(): Promise<Shelf[]>
+  teamDoc(id: string): Promise<TeamDoc>
+  saveDoc(id: string, project: string, rev: number, title: string, body: string): Promise<TeamDoc>
+  removeDoc(id: string): Promise<void>
+  teamNote(id: string): Promise<TeamNote>
+  settle(id: string, mine: boolean): Promise<void>
+  teamKey(project: string, id: string): Promise<TeamKey>
+  saveTeamKey(project: string, name: string, kind: string, env: string, params: NewParam[]): Promise<void>
+  giveKey(id: string, project: string, name: string, env: string): Promise<void>
+  peekTeamKey(project: string, id: string, env: string, param: string): Promise<string>
+  replaceTeamKey(project: string, id: string, env: string, param: string, value: string): Promise<void>
+  removeTeamKey(project: string, id: string): Promise<void>
+  allowMember(project: string, member: string): Promise<void>
+  readPaste(words: string): Promise<Pasted>
+  reach(project: string, id: string, env: string): Promise<'yes' | 'no' | 'jump'>
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import { api } from '../api'
-import { codeOf, explain, t } from '../composables/useText'
+import { codeOf, explain, lang, t } from '../composables/useText'
 import { showUpdate, update } from '../composables/useUpdate'
+import { notesIn } from '../notes'
 import AppDialog from './AppDialog.vue'
 import MarkdownText from './MarkdownText.vue'
 
@@ -30,7 +31,7 @@ function close(): void {
 <template>
   <AppDialog v-if="update" :title="t('updateTitle', { v: update.latest })" @close="close">
     <p class="dim">{{ t('updateNow', { v: update.current }) }}</p>
-    <MarkdownText v-if="update.notes" class="notes" :text="update.notes" />
+    <MarkdownText v-if="update.notes" class="notes" :text="notesIn(update.notes, lang)" />
     <p v-if="!update.can">{{ t('updateByHand') }}</p>
     <div v-if="progress >= 0" class="bar100" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: `${progress}%` }" /></div>
     <p v-if="progress >= 0" role="status">{{ progress < 100 ? t('updating', { n: progress }) : t('restarting') }}</p>

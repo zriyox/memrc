@@ -72,7 +72,7 @@ try {
   ok('the welcome can be clicked through')
   await picture('2-home')
 
-  const pages = { memories: '.split .row', keys: '.page.keys .acts', activity: '.ev', connections: '.card .sw' }
+  const pages = { memories: '.tree .it', keys: '.page.keys .acts', activity: '.ev', connections: '.card .sw' }
   for (const [i, [name, selector]] of Object.entries(pages).entries()) {
     await run(`document.querySelectorAll('.rail button')[${i + 1}].click()`)
     await see(selector)

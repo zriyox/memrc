@@ -46,6 +46,9 @@ func (s *session) setup(ctx context.Context) error {
 	if err := s.Install(self); err != nil {
 		return err
 	}
+	if err := s.Agents.Refresh(ctx); err != nil {
+		return err
+	}
 	all, err := s.Memories.List(ctx, memory.Filter{})
 	if err != nil {
 		return err

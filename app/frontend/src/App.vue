@@ -7,6 +7,7 @@ import FindDialog from './components/FindDialog.vue'
 import HoverTip from './components/HoverTip.vue'
 import PixelArt from './components/PixelArt.vue'
 import UpdateDialog from './components/UpdateDialog.vue'
+import { books } from './composables/useBook'
 import { watchVersion } from './composables/useLoad'
 import { still } from './composables/useMotion'
 import { lang, t, type Key } from './composables/useText'
@@ -18,16 +19,18 @@ import ConnectionsPage from './pages/ConnectionsPage.vue'
 import HomePage from './pages/HomePage.vue'
 import KeysPage from './pages/KeysPage.vue'
 import MemoriesPage from './pages/MemoriesPage.vue'
+import TeamPage from './pages/TeamPage.vue'
 import WelcomePage from './pages/WelcomePage.vue'
 
 const icons: Record<PageName, string> = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   memories: 'M5 8h14v12H5zM7 5h10M9 2.5h6M9 13h6',
+  team: 'M8.5 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6 6 0 0112 0M16 4.3a3.5 3.5 0 010 6.4M18 14.6a6 6 0 013.5 5.4',
   keys: 'M12 15.5a4 4 0 11-8 0 4 4 0 018 0zM11 12.5L19.5 4M16 7.5l3 3M13.5 10l2 2',
   activity: 'M20 12a8 8 0 11-16 0 8 8 0 0116 0zM12 7.5V12l3 2',
   connections: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4',
 }
-const views = { home: HomePage, memories: MemoriesPage, keys: KeysPage, activity: ActivityPage, connections: ConnectionsPage }
+const views = { home: HomePage, memories: MemoriesPage, team: TeamPage, keys: KeysPage, activity: ActivityPage, connections: ConnectionsPage }
 const main = useTemplateRef('main')
 const said = ref('') // what the toast says, also while it fades away
 watch(toast, (words) => words && (said.value = words))
@@ -129,7 +132,7 @@ const quiet = computed(() => (nav.page && document.hidden ? 'quiet' : ''))
         <svg class="i solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 00-3.64 22.41c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 015.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0012 .5z" /></svg>
       </button>
     </nav>
-    <main v-if="ready && welcome < 0" :key="nav.page" ref="main" class="page" :class="[nav.page, quiet]">
+    <main v-if="ready && welcome < 0" :key="nav.page" ref="main" class="page" :class="[nav.page, quiet, { book: nav.page in books }]">
       <component :is="views[nav.page]" />
     </main>
     <div class="toast" :class="{ on: toast }" role="status">{{ said }}</div>

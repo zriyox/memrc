@@ -124,3 +124,25 @@ func ensure(ctx context.Context, tx *sql.Tx, agent string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO agent (id) VALUES (?) ON CONFLICT (id) DO NOTHING`, agent)
 	return err
 }
+
+// renew notes that something of ours was replaced with a newer one. A file that
+// had nothing but our changes in it still doesn't.
+func renew(ctx context.Context, tx *sql.Tx, agent string, c change, old, fresh string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE takeover_change SET after = ? WHERE agent = ? AND file = ? AND kind = ? AND key = ?`,
+		c.after, agent, c.file, c.kind, c.key); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE takeover_file SET after = ? WHERE agent = ? AND path = ? AND after = ?`, fresh, agent, c.file, old)
+	return err
+}
+
+// added records a change made after the takeover, so that it's taken out again
+// with the rest. The file counts as untouched if it was before.
+func added(ctx context.Context, tx *sql.Tx, agent string, c change, old, fresh string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO takeover_change (agent, file, kind, key, before, after, at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		agent, c.file, c.kind, c.key, c.before, c.after, time.Now().UnixMilli()); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE takeover_file SET after = ? WHERE agent = ? AND path = ? AND after = ?`, fresh, agent, c.file, old)
+	return err
+}

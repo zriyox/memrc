@@ -15,12 +15,16 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
 	"github.com/zriyox/memrc/core"
 	"github.com/zriyox/memrc/internal/home"
 )
+
+// agentReads is how much of what a hook says Claude takes; the rest is cut off.
+const agentReads = 9900
 
 // hookLimit is how long a hook may keep an agent waiting.
 const hookLimit = time.Second
@@ -31,6 +35,7 @@ type hookInput struct {
 	SessionID string `json:"session_id"`
 	Prompt    string `json:"prompt"`
 	Event     string `json:"hook_event_name"`
+	Source    string `json:"source"` // why a session starts: "compact" after it was made shorter
 
 	// What Antigravity calls them.
 	Folders      []string `json:"workspacePaths"`
@@ -42,10 +47,11 @@ type hookInput struct {
 var hooks = map[string]func(ctx context.Context, app *core.App, in hookInput) (string, error){
 	"session-start": startSession,
 	"prompt":        readPrompt,
+	"pre-compress":  beforeShorter,
 }
 
 // hookEvents is what agents call the same hooks.
-var hookEvents = map[string]string{"session-start": "SessionStart", "prompt": "UserPromptSubmit"}
+var hookEvents = map[string]string{"session-start": "SessionStart", "prompt": "UserPromptSubmit", "pre-compress": "PreCompress"}
 
 func isHook(args []string) bool { return len(args) > 1 && args[1] == "hook" }
 
@@ -153,18 +159,48 @@ func startSession(ctx context.Context, app *core.App, in hookInput) (string, err
 	if err != nil {
 		return "", err
 	}
+	if err := app.CatchUp(ctx, p); err != nil {
+		logRun("memrc hook team", 0, err)
+	}
 	b, err := app.Startup(ctx, p, myName())
-	return b.Text, err
+	if err != nil {
+		return "", err
+	}
+	if err := app.Team.Began(ctx, in.session()); err != nil {
+		logRun("memrc hook team", 0, err)
+	}
+	if in.Source == "compact" {
+		return b.Text + afterShorter(ctx, app, in.session(), agentReads-utf8.RuneCountInString(b.Text)), nil
+	}
+	return b.Text, nil
 }
 
-// readPrompt notices keys in what the user just sent.
+// session is what the agent calls this conversation.
+func (in hookInput) session() string { return cmp.Or(in.SessionID, in.Conversation) }
+
+// teamNews is what colleagues changed since the user's last message.
+func teamNews(ctx context.Context, app *core.App, in hookInput) (string, error) {
+	if all, err := app.Team.Teams(ctx); err != nil || len(all) == 0 || !filepath.IsAbs(in.Cwd) {
+		return "", err
+	}
+	p, err := app.Projects.Resolve(ctx, in.Cwd)
+	if err != nil {
+		return "", err
+	}
+	if err := app.CatchUp(ctx, nil); err != nil {
+		logRun("memrc hook team", 0, err)
+	}
+	return app.News(ctx, in.session(), p)
+}
+
+// readPrompt notices keys in what the user just sent, and tells what's new.
 func readPrompt(ctx context.Context, app *core.App, in hookInput) (string, error) {
 	agent, _ := caller()
 	found, err := app.Secrets.Guess(ctx, in.Prompt, agent)
 	if err != nil {
 		return "", err
 	}
-	var out []string
+	out := append(news(ctx, app, in), recalled(ctx, app, in)...)
 	for _, g := range found {
 		switch {
 		case g.Old:
@@ -178,6 +214,18 @@ func readPrompt(ctx context.Context, app *core.App, in hookInput) (string, error
 		}
 	}
 	return strings.Join(out, "\n"), nil
+}
+
+// news is teamNews as a list. Trouble with it is no reason to miss a key.
+func news(ctx context.Context, app *core.App, in hookInput) []string {
+	s, err := teamNews(ctx, app, in)
+	if err != nil {
+		logRun("memrc hook team", 0, err)
+	}
+	if err != nil || s == "" {
+		return nil
+	}
+	return []string{s}
 }
 
 // hookCmd only exists for --help. Hooks are handled before cobra gets a say, so

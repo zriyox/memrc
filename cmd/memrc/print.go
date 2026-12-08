@@ -26,6 +26,8 @@ type view struct {
 	Agent     string `json:"agent,omitempty"`
 	Uses      int64  `json:"uses"`
 	UpdatedAt string `json:"updated_at"`
+	By        string `json:"by,omitempty"`   // who in the team wrote it
+	Code      string `json:"code,omitempty"` // how it compares with the code
 }
 
 // views fills in project names.
@@ -77,6 +79,15 @@ const logLimit = 1 << 20
 
 // logRun notes that a command ran. Nothing it was given or printed goes in.
 func logRun(command string, took time.Duration, err error) {
+	result := "ok"
+	if err != nil {
+		result = err.Error()
+	}
+	logNote(command, took, result)
+}
+
+// logNote writes one line to the log, whatever it says.
+func logNote(command string, took time.Duration, result string) {
 	// Asking for help shouldn't create anything, so the home folder must exist.
 	if _, statErr := os.Stat(home.Dir()); statErr != nil {
 		return
@@ -93,9 +104,5 @@ func logRun(command string, took time.Duration, err error) {
 		return
 	}
 	defer f.Close()
-	result := "ok"
-	if err != nil {
-		result = err.Error()
-	}
 	fmt.Fprintf(f, "%s\t%s\t%dms\t%s\n", time.Now().Format(time.RFC3339), command, took.Milliseconds(), result)
 }

@@ -1,5 +1,8 @@
+import { zhTeam } from './zhTeam.ts'
+
 // 中文和英文各写各的，不逐句对译。
 export const zh = {
+  ...zhTeam,
   nav: '主导航',
   home: '首页',
   memories: '记忆',
@@ -33,7 +36,6 @@ export const zh = {
   project: '项目',
   global: '全局',
   noMatch: '没搜到，换个词试试',
-  noGlobal: '还没有全局记忆。打开一条，点「升为全局」。',
   more: '再看一些',
   kindFeedback: '规矩',
   kindProject: '项目',
@@ -60,6 +62,8 @@ export const zh = {
   discard: '不要了',
   titleField: '标题',
   bodyField: '正文',
+  quoteField: '原话',
+  goBack: '返回',
 
   keysText: '你发给 AI 的密钥都在这，加密存着。点「去向」看谁拿它做过什么。',
   addKey: '＋ 加一个',
@@ -261,6 +265,23 @@ export const zh = {
   errNotClaude: '这个文件夹里没有 projects，不是 Claude 的',
   errOffline: '连不上 GitHub，等会儿再试',
   errUntrusted: '下载的文件签名不对，没有安装',
+  errAddress: '这不是团队的地址，再看一眼',
+  errTeamOffline: '连不上团队的服务器',
+  errNotSame: '这不是原来那个团队的服务器，没连',
+  errAlreadyIn: '你已经在这个团队里了',
+  errRepoTaken: '这个仓库已经归另一个团队了',
+  errNoRemote: '这个文件夹没有远端仓库，只能是你个人的',
+  errNoTeam: '这个项目没跟团队共享',
+  errPersonal: '这条讲的是你个人，没有共享',
+  errNoHistory: '这里没有 git 记录',
+  errShallow: '代码只拉了最近几次提交，先补全',
+  errAskFirst: '要等一位同事同意，已经替你问了',
+  errWhichEnv: '先说清楚用哪个环境',
+  errTeamPassword: '团队密码不对',
+  errRemoved: '你已经不在这个团队里了',
+  errSlowDown: '试得太快了，过一分钟再来',
+  errNotAdmin: '只有管理员能这么做',
+  errOutside: '这个服务器只接受内网连接',
 
   loading: '加载中…',
   retry: '再试一次',
@@ -284,4 +305,9 @@ export const zh = {
   errLoose: '钥匙文件别人也能读，先把权限改成只有自己能读',
   errTampered: '这个密钥解不开，可能被改过',
   errOther: '出错了，详细的在日志里',
+  searchAll: '搜记忆：标题、正文、原话',
+  foundPart: '只对上一部分',
+  foundN: '找到 {n} 条',
+  findKeys: '↑↓ 选，回车打开',
+  inSummary: '摘要',
 }

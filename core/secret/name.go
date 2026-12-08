@@ -233,6 +233,16 @@ func (x Secret) Kinds() []string {
 	return out
 }
 
+// Group is the sort of thing a key is for: ssh, db or api.
+func (x Secret) Group() string {
+	for prefix, group := range map[string]string{"SSH_": "ssh", "DB_": "db", "PG_": "db", "MYSQL_": "db", "REDIS_": "db", "DATABASE_": "db"} {
+		if slices.ContainsFunc(x.Params, func(p Param) bool { return strings.HasPrefix(p.Name, prefix) }) {
+			return group
+		}
+	}
+	return "api"
+}
+
 // nobodyNamed matches the names of keys that don't have one, in any language.
 var nobodyNamed = regexp.MustCompile(`^(?:Unnamed key|没起名的密钥) \d+$`)
 

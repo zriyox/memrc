@@ -10,13 +10,15 @@ import (
 
 // Version changes whenever anything worth showing does.
 func (a *App) Version(ctx context.Context) (v string, err error) {
-	err = a.DB.Read().QueryRowContext(ctx, `SELECT printf('%d.%d.%d.%d.%d.%d.%s',
+	err = a.DB.Read().QueryRowContext(ctx, `SELECT printf('%d.%d.%d.%d.%d.%d.%d.%d.%s',
 		(SELECT ifnull(max(id), 0) FROM event),
 		(SELECT count(*) FROM memory),
 		(SELECT ifnull(sum(n), 0) FROM use_day),
 		(SELECT count(*) + ifnull(sum(times), 0) FROM secret_use),
 		(SELECT ifnull(sum(rev), 0) + count(*) FROM secret),
 		(SELECT ifnull(max(updated_at), 0) FROM secret),
+		(SELECT count(*) + ifnull(sum(rev), 0) FROM team_item),
+		(SELECT count(*) FROM team_repo) * 1000 + (SELECT count(*) FROM team),
 		(SELECT ifnull(group_concat(id || state), '') FROM agent))`).Scan(&v)
 	return v, db.Explain(err)
 }

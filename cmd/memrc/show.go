@@ -29,6 +29,11 @@ func showCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			for i, m := range all {
+				if list[i].By, list[i].Code, err = s.About(ctx, m, s.dir); err != nil {
+					return err
+				}
+			}
 			if s.json {
 				if err := printJSON(list); err != nil {
 					return err
@@ -56,7 +61,13 @@ func (v view) print() {
 	if v.State == memory.Archived {
 		about = append(about, "archived")
 	}
+	if v.By != "" {
+		about = append(about, "shared, by "+v.By)
+	}
 	fmt.Println(strings.Join(about, " · "))
+	if v.Code != "" {
+		fmt.Println(v.Code)
+	}
 	for _, part := range []string{v.Summary, v.Body} {
 		if part != "" && part != v.Title {
 			fmt.Printf("\n%s\n", part)
@@ -103,7 +114,7 @@ func listCmd() *cobra.Command {
 
 // reader is whoever is running us, and where.
 func (s *session) reader() memory.Reader {
-	r := memory.Reader{Agent: s.agent}
+	r := memory.Reader{Agent: s.who()}
 	if s.project != nil {
 		r.Project = s.project.Name
 	}

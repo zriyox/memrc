@@ -1,3 +1,5 @@
+import { best, why } from './demoFind'
+import { demoTeam } from './demoTeam'
 import type { AgentRow, Api, EventRow, KeyFull, MemoryFull, ScanProgress } from './types'
 
 // Invented data, for working on the window without Go, and for screenshots.
@@ -43,13 +45,13 @@ events.splice(1, 0, { id: 99.5, at: now - 0.15 * day, kind: 'key_replace', memor
 const use = (agent: string, note: string, days: number, project: string, params: string, times = 1) => ({ at: now - days * day, agent, note, project, params: params.split(' '), times, old: false, replaced: false })
 const param = (name: string, plain = '') => ({ name, secret: !plain, plain, shared: [] as string[], canRevert: false })
 
-const some: Omit<KeyFull, 'note' | 'words'>[] = [
+const some: Omit<KeyFull, 'note' | 'words' | 'kind'>[] = [
   { id: 'k1', name: pick('Voice API', '配音接口'), agents: ['codex', 'claude'], lastAt: now - day, params: [param('VOICE_URL', 'https://api.example.com'), param('VOICE_API_KEY')], uses: [use('codex', pick('Ran a voice test', '试了一段配音'), 1, 'web-shop', 'VOICE_API_KEY'), use('claude', pick('Set up the voice API', '接好配音接口'), 4, 'web-shop', 'VOICE_URL VOICE_API_KEY')] },
   { id: 'k2', name: pick('Test server', '测试服务器'), agents: ['claude'], lastAt: now - 3 * day, params: [param('SSH_HOST', '192.0.2.10'), param('SSH_USER', 'deploy'), param('SSH_PASSWORD')], uses: [use('claude', pick('Read the logs', '看日志'), 3, 'billing', 'SSH_HOST SSH_USER SSH_PASSWORD', 3), ...Array.from({ length: 9 }, (_, i) => use(i % 2 ? 'codex' : 'claude', pick(`Deploy ${9 - i}`, `第 ${9 - i} 次发布`), 4 + i, i % 2 ? 'web-shop' : 'billing', 'SSH_HOST SSH_USER SSH_PASSWORD'))] },
   { id: 'k3', name: 'GitHub', agents: [], lastAt: 0, params: [param('GITHUB_TOKEN')], uses: [] },
   ...Array.from({ length: Number(query.get('keys')) || 0 }, (_, i) => ({ id: `x${i}`, name: pick(`Unnamed key ${i + 1}`, `没起名的密钥 ${i + 1}`), agents: [i % 2 ? 'codex' : 'claude'], lastAt: now - (5 + i) * day, params: [param('value')], uses: [use(i % 2 ? 'codex' : 'claude', pick(`here is the key for service ${i + 1}: ***`, `第 ${i + 1} 个服务的 key 给你 ***`), 5 + i, '', '')] })),
 ]
-let keys: KeyFull[] = some.map((k) => ({ ...k, note: k.uses[0]?.note ?? '', words: [...k.params.map((p) => `${p.name} ${p.plain}`), ...k.uses.map((u) => u.project)].join(' ') }))
+let keys: KeyFull[] = some.map((k) => ({ ...k, kind: k.params.some((p) => p.name.startsWith('SSH_')) ? 'ssh' : 'api', note: k.uses[0]?.note ?? '', words: [...k.params.map((p) => `${p.name} ${p.plain}`), ...k.uses.map((u) => u.project)].join(' ') }))
 
 let agents: AgentRow[] = [
   { id: 'claude', name: 'Claude Code', state: 'off' },
@@ -68,7 +70,10 @@ const find = <T extends { id: string }>(all: T[], id: string): T => all.find((x)
 const log = (kind: string, note: string) => events.unshift({ id: now + version, at: Date.now(), kind, memory: '', title: '', project: '', actor: 'you', note, undo: 'no' })
 const live = () => memories.filter((m) => m.state !== 'archived')
 
+const { editNote, dropNote, ...team } = demoTeam
+
 export const demo: Api = {
+  ...team,
   version: async () => String(version),
   home: async () => copy({ latest: live().slice(0, 7), keys: keys.slice(0, 3), agents, total: live().length, week: 8, used: 23 }),
   memories: async (q, scope, cursor) => {
@@ -77,15 +82,22 @@ export const demo: Api = {
     const from = Number(cursor) || 0
     return copy({ items: all.slice(from, from + 100), next: from + 100 < all.length ? String(from + 100) : '' })
   },
+  find: async (q) => {
+    const items = best(live().flatMap((m) => [why(q, m.title, m.body)].flatMap((x) => (x ? [{ ...m, ...x }] : []))))
+    return copy({ items: items.slice(0, 100), total: items.length })
+  },
   projects: async () => ['web-shop', 'billing', ...(query.has('long') ? Array.from({ length: 30 }, (_, i) => `a-project-with-quite-a-long-name-${i}`) : [])].map((id) => ({ id, name: id, count: live().filter((m) => m.projectId === id).length })),
   memory: async (id) => copy(find(memories, id)),
   saveMemory: async (id, rev, title, body) => {
+    const shared = await editNote(id, title, body)
+    if (shared) return shared
     const m = find(memories, id)
     if (m.rev !== rev) fail('changed')
     Object.assign(m, { title, body, rev: String(++version) })
     return copy(m)
   },
   archiveMemory: async (id) => {
+    if (dropNote(id)) return
     find(memories, id).state = 'archived'
     version++
   },
@@ -112,7 +124,7 @@ export const demo: Api = {
   addKey: async (name, params) => {
     if (keys.some((k) => k.name === name)) fail('taken')
     const id = `k${++version}`
-    keys.unshift({ id, name, agents: [], lastAt: 0, note: '', words: '', uses: [], params: params.map((p) => param(p.name, p.secret ? '' : p.value)) })
+    keys.unshift({ id, name, agents: [], lastAt: 0, note: '', words: '', kind: params.some((p) => p.name.startsWith('SSH_')) ? 'ssh' : 'api', uses: [], params: params.map((p) => param(p.name, p.secret ? '' : p.value)) })
     return id
   },
   addParams: async (id, params) => {
@@ -189,13 +201,14 @@ export const demo: Api = {
   saveSetting: async () => {},
   addClaudeFolder: async () => true,
   openReleases: async () => void window.open('https://github.com/zriyox/memrc/releases'),
-  checkUpdate: async () => ({ current: '0.1.0', latest: query.get('update') ?? '', notes: '- ' + pick('Faster search', '搜索更快'), auto: true, can: !query.has('byhand') }),
+  checkUpdate: async () => ({ current: '0.1.0', latest: query.get('update') ?? '', notes: '- Faster search\n\n### 中文\n\n- 搜索更快', auto: true, can: !query.has('byhand') }),
   installUpdate: async () => {
     for (let done = 1; done <= 10; done++) {
       await new Promise((r) => setTimeout(r, 80))
       updating.forEach((fn) => fn({ done, all: 10 }))
     }
   },
+  onChanged: () => () => {},
   onUpdate: (fn) => {
     updating.push(fn)
     return () => (updating = updating.filter((x) => x !== fn))
@@ -207,6 +220,6 @@ export const demo: Api = {
 const broken = query.get('fail')
 if (broken) {
   for (const name of Object.keys(demo) as (keyof Api)[]) {
-    if (name !== 'onScan' && name !== 'onUpdate' && name !== 'settings') (demo as unknown as Record<string, () => Promise<never>>)[name] = async () => fail(broken)
+    if (!name.startsWith('on') && name !== 'settings') (demo as unknown as Record<string, () => Promise<never>>)[name] = async () => fail(broken)
   }
 }

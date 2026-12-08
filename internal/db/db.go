@@ -51,8 +51,12 @@ type DB struct {
 
 // Open opens the database at path, creating or upgrading it if needed. Where
 // writing isn't allowed it opens for reading only; see ReadOnly.
-func Open(path string) (*DB, error) {
-	steps, err := migrations()
+func Open(path string) (*DB, error) { return OpenWith(path, migrationFiles) }
+
+// OpenWith is Open for a database with tables of its own. files has its
+// migrations, in a folder called migrations.
+func OpenWith(path string, files fs.FS) (*DB, error) {
+	steps, err := migrations(files)
 	if err != nil {
 		return nil, err
 	}
@@ -107,8 +111,8 @@ func prepare(path string) (readOnly bool, err error) {
 	return false, fmt.Errorf("open database: %w", err)
 }
 
-func migrations() ([]string, error) {
-	names, err := fs.Glob(migrationFiles, "migrations/*.sql")
+func migrations(files fs.FS) ([]string, error) {
+	names, err := fs.Glob(files, "migrations/*.sql")
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +123,7 @@ func migrations() ([]string, error) {
 		if strings.HasPrefix(filepath.Base(name), ".") {
 			continue
 		}
-		body, err := migrationFiles.ReadFile(name)
+		body, err := fs.ReadFile(files, name)
 		if err != nil {
 			return nil, err
 		}
@@ -180,6 +184,9 @@ func (d *DB) Path() string { return d.path }
 
 // Read is for queries outside a transaction. Writes go through Tx.
 func (d *DB) Read() Q { return d.sql }
+
+// Limit caps how many connections are open at once. Each takes memory.
+func (d *DB) Limit(n int) { d.sql.SetMaxOpenConns(n) }
 
 // Close releases the file.
 func (d *DB) Close() error { return d.sql.Close() }

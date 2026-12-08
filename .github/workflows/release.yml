@@ -30,6 +30,7 @@ jobs:
           [ -n "$SIGN_KEY" ] || { echo "::error::The MEMRC_SIGN_KEY secret is missing, so nobody could update to this."; exit 1; }
           awk -v v="## ${TAG#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md says nothing about ${TAG#v}."; exit 1; }
+          awk '/^### 中文$/ {on=1; next} on' notes.md | grep -q '[^[:space:]]' || { echo "::error::CHANGELOG.md says nothing about ${TAG#v} in Chinese."; exit 1; }
       - run: sudo apt-get update -qq && sudo apt-get install -qq -y nsis
       - name: Build and sign
         env:

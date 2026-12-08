@@ -125,10 +125,13 @@ func init() {
 			}
 		})
 	}
-	started = func(win *application.WebviewWindow) {
+	started = func(win *application.WebviewWindow, api *API) {
 		port := os.Getenv("MEMRC_E2E")
 		if port == "" {
 			return
+		}
+		if dir := os.Getenv("MEMRC_E2E_PICK"); dir != "" { // there's nobody to click in the system's own window
+			api.pick = func(string) (string, error) { return dir, nil }
 		}
 		go http.ListenAndServe("127.0.0.1:"+port, e2eServer(win))
 	}
