@@ -18,7 +18,12 @@ import (
 	"github.com/zriyox/memrc/internal/run"
 )
 
-const maxResults = 20
+const (
+	maxResults = 20
+	// usualResults is how many a search shows unless told. A title is a line,
+	// and the one that was wanted is often just past the first few.
+	usualResults = 8
+)
 
 func recallCmd() *cobra.Command {
 	var limit int
@@ -29,7 +34,7 @@ func recallCmd() *cobra.Command {
 			return s.recall(ctx, strings.Join(args, " "), min(max(limit, 1), maxResults), full)
 		}),
 	}
-	c.Flags().IntVarP(&limit, "number", "n", 5, "how many, up to 20")
+	c.Flags().IntVarP(&limit, "number", "n", usualResults, "how many, up to 20")
 	c.Flags().BoolVar(&full, "full", false, "print them in full")
 	return c
 }
@@ -39,9 +44,14 @@ func (s *session) recall(ctx context.Context, words string, limit int, full bool
 	if s.project != nil {
 		here = s.project.ID
 	}
-	hits, err := s.Search.Find(ctx, words, here, limit)
+	// One more than asked for, to know whether to say there are more.
+	hits, err := s.Search.Find(ctx, words, here, limit+1)
 	if err != nil {
 		return err
+	}
+	more := len(hits) > limit
+	if more {
+		hits = hits[:limit]
 	}
 	var all []memory.Memory
 	var ids []string
@@ -64,6 +74,10 @@ func (s *session) recall(ctx context.Context, words string, limit int, full bool
 		}
 	} else {
 		printHits(list, full)
+		if more && limit < maxResults {
+			// Stopping at the first few is how the right one gets missed.
+			fmt.Printf("More matched. See them: %s recall %q -n %d   Or search with other words.\n", myName(), words, maxResults)
+		}
 	}
 	if err := s.Memories.MarkUsed(ctx, ids, s.reader()); !errors.Is(err, db.ErrBusy) {
 		return err
