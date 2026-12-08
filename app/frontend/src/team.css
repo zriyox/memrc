@@ -59,3 +59,6 @@ dialog.keyadd .sp { flex: 1; }
 @media (max-width: 1040px) {
   .join h1 { font-size: 30px; }
 }
+/* What colleagues have too. */
+.tm { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 5px; background: var(--soft); color: var(--accent); font: 500 11px/1.6 var(--sans); font-style: normal; }
+.it .tm { flex: none; margin-right: 0; }

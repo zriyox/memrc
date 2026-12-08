@@ -73,7 +73,7 @@ function press(e: KeyboardEvent): void {
             <span class="name"><PieceText :of="m.name ?? [{ text: m.title }]" /></span>
             <small v-if="m.snippet?.length"><i>{{ t(parts[m.in ?? ''] ?? 'bodyField') }}</i><PieceText :of="m.snippet" /></small>
           </span>
-          <span class="r mono">{{ m.project || t('global') }}</span>
+          <span class="r mono"><i v-if="m.team" class="tm">{{ t('teamMark') }}</i>{{ m.project || t('global') }}</span>
         </button>
       </template>
     </div>

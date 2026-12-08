@@ -66,7 +66,7 @@ async function flip(e: EventRow): Promise<void> {
       <div v-for="e in d.items" :key="e.id" class="ev" :class="{ off: e.undo === 'done' }">
         <span class="mono">{{ word(e) }}</span>
         <button class="t" type="button" :data-tip="title(e)" @click="open(e)">{{ title(e) }}</button>
-        <span class="mono r">{{ e.memory ? e.project || t('global') : '' }}</span>
+        <span class="mono r"><i v-if="e.team" class="tm">{{ t('teamMark') }}</i>{{ e.memory ? e.project || t('global') : '' }}</span>
         <button v-if="e.undo !== 'no'" class="mono u" type="button" :class="{ later: e.undo === 'later' }" :data-tip="e.undo === 'later' ? t('undoLater') : undefined" @click="flip(e)">{{ e.undo === 'done' ? t('redo') : t('undo') }}</button>
       </div>
     </section>

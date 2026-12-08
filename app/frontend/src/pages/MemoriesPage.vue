@@ -192,7 +192,7 @@ const about = (m: MemoryFull) => [kinds[m.kind] ? t(kinds[m.kind]!) : m.kind, da
       <template v-for="f in folders" v-else :key="f.id">
         <BookItem :title="f.name" :icon="box" :open="book.folders.includes(f.id)" :count="f.count" @click="fold(book, f.id)" />
         <template v-if="book.folders.includes(f.id)">
-          <BookItem v-for="m in lists[f.id]?.items" :key="m.id" :title="m.title" :tip="m.title" :now="m.id === book.open" @click="visit(book, m.id)" />
+          <BookItem v-for="m in lists[f.id]?.items" :key="m.id" :title="m.title" :tip="m.title" :tag="m.team ? t('teamMark') : ''" :now="m.id === book.open" @click="visit(book, m.id)" />
           <button v-if="lists[f.id]?.next" class="text more" type="button" @click="more(f.id)">{{ t('more') }}</button>
         </template>
       </template>

@@ -30,7 +30,7 @@ const stateWord: Record<AgentState, Key> = { missing: 'off', off: 'off', waiting
           <button class="btn" type="button" @click="go('connections')">{{ t('goConnect') }}</button>
         </template>
         <button v-for="m in data.latest" :key="m.id" class="row dated" type="button" @click="go('memories', { memory: m.id })">
-          <span class="mono">{{ clock(m.at) }}</span><span class="t">{{ m.title }}</span><span class="r mono">{{ m.project || t('global') }}</span>
+          <span class="mono">{{ clock(m.at) }}</span><span class="t">{{ m.title }}</span><span class="r mono"><i v-if="m.team" class="tm">{{ t('teamMark') }}</i>{{ m.project || t('global') }}</span>
         </button>
       </section>
       <section>
