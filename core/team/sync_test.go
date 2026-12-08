@@ -495,3 +495,16 @@ func TestEverythingTheTeamSharesComesInWithoutASession(t *testing.T) {
 		t.Fatalf("again: %d %v", n, err)
 	}
 }
+
+func TestSharingAgainSaysHowWideItReallyIs(t *testing.T) {
+	_, _, ann, _, a, _ := pair(t)
+	here := ann.in(a)
+	m := ann.adds(here, "prices are in cents", "")
+	if wide, err := ann.Share(ctx, m.ID, here.ID, a, false); err != nil || wide {
+		t.Fatalf("with this project: %v %v", wide, err)
+	}
+	// Asking for the whole team doesn't widen it, and mustn't say it did.
+	if wide, err := ann.Share(ctx, m.ID, here.ID, a, true); err != nil || wide {
+		t.Fatalf("again, for everyone: %v %v", wide, err)
+	}
+}

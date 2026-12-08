@@ -208,7 +208,12 @@ func (s *Server) sync(r *http.Request, m member) (any, error) {
 		// A page is also only so heavy: a client reads no more than it trusts,
 		// and one it can't read it would ask for again, for ever.
 		for _, it := range items {
-			if size += len(it.Data); size > pageBytes && len(out.Items) > 0 {
+			// As heavy as it is on the way out, where < and & grow sixfold.
+			sent, err := json.Marshal(it)
+			if err != nil {
+				return nil, err
+			}
+			if size += len(sent); size > pageBytes && len(out.Items) > 0 {
 				out.More = true
 				return out, nil
 			}

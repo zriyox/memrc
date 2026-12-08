@@ -19,6 +19,9 @@ const (
 	// adoptLimit is for the one time a repository is brought in: git has to be
 	// asked twice and the server twice, which on Windows alone takes a while.
 	adoptLimit = 600 * time.Millisecond
+	// afterLimit is what's left alone for whoever asked: a session still has
+	// its memories to put together.
+	afterLimit = 200 * time.Millisecond
 	// labelLimit is how long comparing memories with the code may take.
 	labelLimit = 150 * time.Millisecond
 	// newsLines is how much news an agent gets at once.
@@ -56,7 +59,7 @@ func (a *App) CatchUp(ctx context.Context, p *project.Project) error {
 		// it, so it gets time of its own: as much as leaves room for the rest.
 		limit := adoptLimit
 		if end, ok := ctx.Deadline(); ok {
-			limit = min(limit, time.Until(end)-teamLimit-50*time.Millisecond)
+			limit = min(limit, time.Until(end)-teamLimit-afterLimit)
 		}
 		if limit > 0 {
 			actx, stop := context.WithTimeout(ctx, limit)

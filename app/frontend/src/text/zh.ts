@@ -272,6 +272,7 @@ export const zh = {
   errNotSame: '这不是原来那个团队的服务器，没连',
   errAlreadyIn: '你已经在这个团队里了',
   errRepoTaken: '这个仓库已经归另一个团队了',
+  errElsewhere: '这条记忆不是这个项目的。到它自己的项目里分享，或者分享给整个团队',
   errNoRemote: '这个文件夹没有远端仓库，只能是你个人的',
   errNoTeam: '这个项目没跟团队共享',
   errPersonal: '这条讲的是你个人，没有共享',

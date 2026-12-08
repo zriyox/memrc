@@ -111,33 +111,34 @@ type Choice struct {
 // Choices looks at projects and says which the team at an address already
 // shares. The server is only told numbers nobody can guess the code from.
 func (s *Service) Choices(ctx context.Context, ask func(teamapi.Known) (teamapi.KnownRepos, error), all []project.Project) ([]Choice, error) {
-	out := make([]Choice, 0, len(all))
-	ids := map[string]int{}
-	in := teamapi.Known{IDs: []string{}}
-	for _, p := range all {
-		r, err := identify(ctx, p.Root)
-		out = append(out, Choice{Project: p, Name: r.Name, Why: err})
-		if err == nil {
-			ids[r.ID] = len(out) - 1
-			in.IDs = append(in.IDs, r.ID)
-		}
-	}
-	known, err := ask(in)
+	out, ids := named(ctx, all)
+	known, err := ask(teamapi.Known{IDs: ids})
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range known.IDs {
-		if i, ok := ids[id]; ok {
-			out[i].Known = true
-		}
+	mark(out, ids, known)
+	return out, nil
+}
+
+// named finds out what repository each project is: the slow part, since git
+// has to be asked. ids[i] is out[i]'s, or empty if it has none.
+func named(ctx context.Context, all []project.Project) (out []Choice, ids []string) {
+	out, ids = make([]Choice, 0, len(all)), make([]string, 0, len(all))
+	for _, p := range all {
+		r, err := identify(ctx, p.Root)
+		out = append(out, Choice{Project: p, Name: r.Name, Why: err})
+		ids = append(ids, r.ID)
 	}
+	return out, ids
+}
+
+// mark notes which of them a team said it shares.
+func mark(out []Choice, ids []string, known teamapi.KnownRepos) {
 	for i := range out {
 		owner, _, _ := strings.Cut(out[i].Name, "/")
-		if out[i].Why == nil && slices.Contains(known.Orgs, teamapi.OrgHash(owner)) {
-			out[i].Known = true
-		}
+		out[i].Known = out[i].Why == nil &&
+			(slices.Contains(known.IDs, ids[i]) || slices.Contains(known.Orgs, teamapi.OrgHash(owner)))
 	}
-	return out, nil
 }
 
 // Look says what can be said about a project without asking anyone.
@@ -193,35 +194,39 @@ func (s *Service) AdoptAll(ctx context.Context, all []project.Project) (int, err
 			loose = append(loose, p)
 		}
 	}
+	// Git is asked about each project once, however many teams there are.
+	found, ids := named(ctx, loose)
+	in := make([]bool, len(found)) // it has a team now
 	n := 0
 	var problems []error
 	for _, t := range teams {
-		if t.resting() || len(loose) == 0 {
+		var ask teamapi.Known
+		for i, c := range found {
+			if c.Why == nil && !in[i] {
+				ask.IDs = append(ask.IDs, ids[i])
+			}
+		}
+		if t.resting() || len(ask.IDs) == 0 {
 			continue
 		}
-		found, err := s.Choices(ctx, func(in teamapi.Known) (out teamapi.KnownRepos, err error) {
-			if len(in.IDs) == 0 {
-				return out, nil
-			}
-			return out, s.Ask(ctx, t.ID, "POST", "/v1/known", in, &out)
-		}, loose)
-		if err != nil {
+		var known teamapi.KnownRepos
+		if err := s.Ask(ctx, t.ID, "POST", "/v1/known", ask, &known); err != nil {
 			problems = append(problems, err)
 			continue
 		}
-		var rest []project.Project
-		for _, c := range found {
-			if !c.Known {
-				rest = append(rest, c.Project)
+		mark(found, ids, known)
+		for i := range found {
+			if !found[i].Known || in[i] {
 				continue
 			}
-			if err := s.Bind(ctx, t.ID, c.Project); err != nil {
+			// One that wouldn't come in is still there for the next team.
+			if err := s.Bind(ctx, t.ID, found[i].Project); err != nil {
 				problems = append(problems, err)
 				continue
 			}
+			in[i] = true
 			n++
 		}
-		loose = rest
 	}
 	return n, errors.Join(problems...)
 }

@@ -4,7 +4,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/zriyox/memrc/core/commit"
 	"github.com/zriyox/memrc/internal/teamapi"
@@ -133,5 +135,67 @@ func TestAPageSomeoneElseChangedFirstIsNotLost(t *testing.T) {
 		if kept := said["bob's way, written offline"]; kept == "" || kept == "Deploy" {
 			t.Errorf("%s: what bob wrote should be kept beside it: %v", who, said)
 		}
+	}
+}
+
+func TestACopyKeptBesideCanStillBeChanged(t *testing.T) {
+	_, _, ann, bob, a, b := pair(t)
+	r, _ := ann.Of(ctx, ann.in(a).ID)
+	rb, _ := bob.Of(ctx, bob.in(b).ID)
+	long := strings.Repeat("部署", 40) // as long as a title may be
+	if err := ann.Write(ctx, r, Page{Title: long, Body: "the first way"}, a); err != nil {
+		t.Fatal(err)
+	}
+	ann.syncs()
+	bob.syncs()
+	if err := bob.Write(ctx, rb, Page{Title: long, Body: "bob's way"}, b); err != nil {
+		t.Fatal(err)
+	}
+	if err := ann.Write(ctx, r, Page{Title: long, Body: "ann's way"}, a); err != nil {
+		t.Fatal(err)
+	}
+	ann.syncs()
+	bob.syncs()
+	all, _ := bob.Docs(ctx, rb)
+	for _, d := range all {
+		if d.Body != "bob's way" {
+			continue
+		}
+		if d.Title == long {
+			t.Fatal("it wasn't kept beside")
+		}
+		if err := bob.Write(ctx, rb, Page{Title: d.Title, Body: "bob's way, tidied"}, b); err != nil {
+			t.Fatalf("a title of %d letters can't be saved again: %v", utf8.RuneCountInString(d.Title), err)
+		}
+		return
+	}
+	t.Fatalf("what bob wrote is gone: %v", all)
+}
+
+func TestTwoWhoWroteTheSameDontGetTwoPages(t *testing.T) {
+	_, _, ann, bob, a, b := pair(t)
+	r, _ := ann.Of(ctx, ann.in(a).ID)
+	rb, _ := bob.Of(ctx, bob.in(b).ID)
+	if err := ann.Write(ctx, r, Page{Title: "Deploy", Body: "the first way"}, a); err != nil {
+		t.Fatal(err)
+	}
+	ann.syncs()
+	bob.syncs()
+	// The same words from both, as when a save arrived and its answer didn't.
+	for _, w := range []struct {
+		p    person
+		r    Repo
+		root string
+	}{{bob, rb, b}, {ann, r, a}} {
+		if err := w.p.Write(ctx, w.r, Page{Title: "Deploy", Body: "the new way"}, w.root); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ann.syncs()
+	bob.syncs()
+	bob.syncs()
+	all, _ := bob.Docs(ctx, rb)
+	if len(all) != 1 || all[0].Body != "the new way" {
+		t.Fatalf("one page that says the new way, not %v", all)
 	}
 }

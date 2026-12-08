@@ -273,6 +273,7 @@ export const en: Record<keyof typeof zh, string> = {
   errNotSame: "That isn't your team's server, so nothing was sent",
   errAlreadyIn: "You're already in that team",
   errRepoTaken: 'Another team has this project already',
+  errElsewhere: 'That memory isn’t this project’s. Share it from its own project, or with the whole team',
   errNoRemote: "This folder has no remote repository, so it's yours alone",
   errNoTeam: "This project isn't shared with a team",
   errPersonal: "This one's about you, so it wasn't shared",

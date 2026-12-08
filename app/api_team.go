@@ -244,23 +244,28 @@ func (a *API) JoinTeam(line, password, name, note string, projects, orgs []strin
 // does that too, but only has a moment for it.
 const adoptEvery = 10 * time.Minute
 
+var appBegan = time.Now()
+
 func (a *API) adopt(app *core.App, now bool) {
-	last := a.adopted.Load()
-	if !now && time.Since(time.UnixMilli(last)) < adoptEvery {
+	// Counted from when the app started, which a clock being set can't move.
+	last, at := a.adopted.Load(), int64(time.Since(appBegan))+1
+	if !now && last != 0 && time.Duration(at-last) < adoptEvery {
 		return
 	}
-	if !a.adopted.CompareAndSwap(last, time.Now().UnixMilli()) {
+	if !a.adopted.CompareAndSwap(last, at) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*teamWait)
 	defer cancel()
 	all, err := projectsHere(ctx, app)
 	if err != nil {
+		a.adopted.CompareAndSwap(at, last) // that wasn't a look; the next change may try
 		return
 	}
 	n, err := app.Team.AdoptAll(ctx, all)
 	if err != nil {
 		logProblem("team", err)
+		a.adopted.CompareAndSwap(at, last)
 	}
 	if n > 0 {
 		if _, err := app.Team.Sync(ctx); err != nil {

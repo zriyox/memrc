@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,7 +93,10 @@ func (s *Service) pushItems(ctx context.Context, c *teamapi.Client, t Team, proo
 			continue
 		}
 		var no *teamapi.Error
-		if errors.As(err, &no) && no.Code == "changed" && (x.Kind == teamapi.KindDoc || x.Kind == teamapi.KindMap) {
+		if errors.As(err, &no) && no.Code == "changed" && no.Item != nil && !no.Item.Gone && same(no.Item.Data, out.Data) {
+			// It did arrive the last time; only the answer was lost.
+			got, err = *no.Item, nil
+		} else if errors.As(err, &no) && no.Code == "changed" && (x.Kind == teamapi.KindDoc || x.Kind == teamapi.KindMap) {
 			// Someone saved that page first. Theirs is the page now; ours is
 			// kept beside it, for a person to put the two together.
 			if err := s.db.Tx(ctx, func(tx *sql.Tx) error { return keepBeside(ctx, tx, x, t) }); err != nil {
@@ -114,6 +118,15 @@ func (s *Service) pushItems(ctx context.Context, c *teamapi.Client, t Team, proo
 	return nil
 }
 
+// same reports whether two items say the same thing, however they're spaced.
+func same(a, b json.RawMessage) bool {
+	var x, y any
+	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
+		return false
+	}
+	return reflect.DeepEqual(x, y)
+}
+
 // keepBeside turns a page that lost to someone else's into one of its own, to
 // be sent like any new one. The page it was for is no longer waiting, so the
 // next thing heard from the server is what it says.
@@ -122,7 +135,8 @@ func keepBeside(ctx context.Context, tx *sql.Tx, x Item, t Team) error {
 	if err := json.Unmarshal(x.Data, &d); err != nil {
 		return err
 	}
-	d.Title = text.Clip(d.Title, 60) + " (mine, saved while someone else changed it)"
+	const mine = " (mine, saved while someone else changed it)"
+	d.Title = text.Clip(d.Title, maxTitle-len(mine)) + mine
 	copied, err := wrap(teamapi.Item{Kind: x.Kind}, Repo{TeamID: x.TeamID, ID: x.Repo}, d)
 	if err != nil {
 		return err

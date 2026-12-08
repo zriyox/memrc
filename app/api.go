@@ -43,7 +43,7 @@ type API struct {
 
 	found update.Release // the newest version there is
 
-	adopted atomic.Int64 // when shared repositories were last looked for
+	adopted atomic.Int64 // how long after starting shared repositories were last looked for
 	quit    func()
 }
 

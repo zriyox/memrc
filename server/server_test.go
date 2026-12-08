@@ -442,8 +442,9 @@ func TestAnAnswerIsNeverTooBigToRead(t *testing.T) {
 	tm := start(t, Options{})
 	ann := tm.join("ann")
 	ann.want(200, "PUT", "/v1/repos", shop)
-	big := strings.Repeat("a long memory. ", 60_000) // about 900 KB
-	const many = 40
+	// Text that grows sixfold on the way out, as < and & do.
+	big := strings.Repeat("<&>", 50_000) // 150 KB kept, 900 KB sent
+	const many = 90
 	for i := range many {
 		data, _ := json.Marshal(teamapi.Memory{Title: fmt.Sprintf("big %d", i), Body: big, Kind: "project"})
 		ann.want(200, "PUT", "/v1/items", teamapi.Put{Item: teamapi.Item{ID: uuid.NewString(), Repo: shop.ID, Kind: teamapi.KindMemory, Data: data}, Proof: shop.Proof})
