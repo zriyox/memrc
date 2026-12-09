@@ -228,6 +228,7 @@ type Filter struct {
 	Only      bool   // this project without global
 	Global    bool   // only global
 	Archived  bool   // archived ones instead
+	Personal  bool   // only those no team shares
 	Skip      int    // leave out the first so many
 	Limit     int    // at most this many; 0 is all
 }

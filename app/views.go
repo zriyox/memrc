@@ -138,12 +138,12 @@ func projectNames(ctx context.Context, app *core.App) (map[string]string, error)
 	return names, err
 }
 
-func projectRows(ctx context.Context, app *core.App) ([]projectRow, error) {
+func projectRows(ctx context.Context, app *core.App, personal bool) ([]projectRow, error) {
 	names, err := projectNames(ctx, app)
 	if err != nil {
 		return nil, err
 	}
-	counts, err := app.Memories.CountByProject(ctx)
+	counts, err := app.Memories.CountByProject(ctx, personal)
 	if err != nil {
 		return nil, err
 	}

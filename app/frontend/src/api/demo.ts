@@ -76,9 +76,9 @@ export const demo: Api = {
   ...team,
   version: async () => String(version),
   home: async () => copy({ latest: live().slice(0, 7), keys: keys.slice(0, 3), agents, total: live().length, week: 8, used: 23 }),
-  memories: async (q, scope, cursor) => {
+  memories: async (q, scope, cursor, personal) => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    const all = live().filter((m) => (!scope || (scope === 'global' ? !m.projectId : m.projectId === scope)) && words.every((w) => `${m.title} ${m.body}`.toLowerCase().includes(w)))
+    const all = live().filter((m) => !(personal && m.team) && (!scope || (scope === 'global' ? !m.projectId : m.projectId === scope)) && words.every((w) => `${m.title} ${m.body}`.toLowerCase().includes(w)))
     const from = Number(cursor) || 0
     return copy({ items: all.slice(from, from + 100), next: from + 100 < all.length ? String(from + 100) : '' })
   },
@@ -86,7 +86,7 @@ export const demo: Api = {
     const items = best(live().flatMap((m) => [why(q, m.title, m.body)].flatMap((x) => (x ? [{ ...m, ...x }] : []))))
     return copy({ items: items.slice(0, 100), total: items.length })
   },
-  projects: async () => ['web-shop', 'billing', ...(query.has('long') ? Array.from({ length: 30 }, (_, i) => `a-project-with-quite-a-long-name-${i}`) : [])].map((id) => ({ id, name: id, count: live().filter((m) => m.projectId === id).length })),
+  projects: async (personal) => ['web-shop', 'billing', ...(query.has('long') ? Array.from({ length: 30 }, (_, i) => `a-project-with-quite-a-long-name-${i}`) : [])].map((id) => ({ id, name: id, count: live().filter((m) => m.projectId === id && !(personal && m.team)).length })),
   memory: async (id) => copy(find(memories, id)),
   saveMemory: async (id, rev, title, body) => {
     const shared = await editNote(id, title, body)

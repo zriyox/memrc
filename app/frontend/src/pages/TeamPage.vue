@@ -6,6 +6,7 @@ import BookItem from '../components/BookItem.vue'
 import BookLayout from '../components/BookLayout.vue'
 import FoundItem from '../components/FoundItem.vue'
 import JoinTeam from '../components/JoinTeam.vue'
+import PickOne from '../components/PickOne.vue'
 import StateNote from '../components/StateNote.vue'
 import TeamBind from '../components/TeamBind.vue'
 import TeamDocEdit from '../components/TeamDocEdit.vue'
@@ -42,12 +43,32 @@ const shelves = useLoad(() => api.shelves())
 const all = computed(() => {
   const got = shelves.data.value ?? []
   const whole: Shelf = got.find((s) => !s.project) ?? { project: '', name: '', team: teams.data.value?.[0]?.id ?? '', docs: [], maps: [], memories: [], keys: [], waiting: [] }
-  return got.length || teams.data.value?.length ? [whole, ...got.filter((s) => s.project)] : got
+  return (got.length || teams.data.value?.length ? [whole, ...got.filter((s) => s.project)] : got).map(of)
 })
 const online = computed(() => (teams.data.value ?? []).flatMap((x) => x.members).filter((m) => m.online).length)
 const trouble = computed(() => (teams.data.value ?? []).find((x) => x.trouble)?.trouble ?? '')
 
 const at = (sort: Sort, project: string, id: string) => `${sort}/${project}/${id}`
+
+// Whose things are shown: everyone's, or one person's.
+const people = computed(() => {
+  const all = teams.data.value ?? []
+  const me = new Set(all.map((x) => x.me))
+  const seen = new Set<string>()
+  const out = [{ value: '', text: t('byAnyone') }]
+  for (const m of all.flatMap((x) => x.members)) {
+    if (seen.has(m.id)) continue
+    seen.add(m.id)
+    out.push({ value: m.id, text: me.has(m.id) ? t('byMe') : m.name })
+  }
+  return out
+})
+// Someone who left the team can't be picked any more.
+watch(people, (all) => {
+  if (book.who && teams.data.value && !all.some((p) => p.value === book.who)) book.who = ''
+})
+const theirs = (x: Leaf) => !book.who || x.by === book.who
+const of = (s: Shelf): Shelf => (book.who ? { ...s, docs: s.docs.filter(theirs), maps: s.maps.filter(theirs), memories: s.memories.filter(theirs), keys: s.keys.filter(theirs) } : s)
 
 // A repository is a folder of its own: with a dozen of them open at once, nothing
 // can be found. The one being read is open, the others when asked.
@@ -200,6 +221,10 @@ const teamOf = (id: string): Team | undefined => teams.data.value?.find((x) => x
         <input ref="searchBox" v-model="book.q" role="searchbox" spellcheck="false" :placeholder="t('searchTeam')" :aria-label="t('searchTeam')" />
         <button v-if="book.q" class="x" type="button" :aria-label="t('clear')" @click="((book.q = ''), searchBox?.focus())">×</button>
       </div>
+      <div v-if="people.length > 2 && !book.q" class="whobar">
+        <span>{{ t('byWhom') }}</span>
+        <PickOne v-model="book.who" :label="t('byWhom')" :options="people" />
+      </div>
     </template>
     <template #side>
       <template v-if="found.data.value?.q">
@@ -209,6 +234,7 @@ const teamOf = (id: string): Team | undefined => teams.data.value?.find((x) => x
           <FoundItem :why="x" :icon="x.icon" :now="x.at === book.open" @click="visit(book, x.at)" />
         </template>
       </template>
+      <StateNote v-else-if="book.who && !all.some(size)" :empty="t('noneByThem')" />
       <template v-for="s in all" v-else :key="s.project">
         <BookItem class="repo" :class="{ none: !size(s), whole: !s.project }" :title="name(s)" :note="s.project ? '' : size(s) ? t('everyProjectNote') : t('everyProjectNone')" :icon="icons.repo" :open="size(s) ? opened(s) : undefined" :count="size(s)" :disabled="!size(s)" @click="fold(book, repoKey(s.project))" />
         <template v-if="size(s) && opened(s)">
@@ -219,7 +245,7 @@ const teamOf = (id: string): Team | undefined => teams.data.value?.find((x) => x
               <BookItem
                 v-for="x in part.items" :key="x.id" :class="[parts(s).length > 1 ? 'leaf' : 'only', { stale: part.kind === 'map' && x.stale }]"
                 :title="part.kind === 'key' || part.kind === 'note' ? x.title : halves(x.title)[0]" :note="part.kind === 'key' || part.kind === 'note' ? '' : halves(x.title)[1]"
-                :tip="x.title" :icon="part.kind === 'key' ? (icons[x.kind] ?? icons.key) : part.kind === 'note' ? icons.note : icons.doc"
+                :tip="x.title" :tag="x.pending ? t('pendingMark') : ''" :icon="part.kind === 'key' ? (icons[x.kind] ?? icons.key) : part.kind === 'note' ? icons.note : icons.doc"
                 :now="at(part.sort, s.project, x.id) === book.open" @click="visit(book, at(part.sort, s.project, x.id))"
               />
             </template>

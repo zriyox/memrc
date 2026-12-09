@@ -38,6 +38,14 @@ func (a *App) ShareMemory(ctx context.Context, ref, dir string, wide bool) (bool
 	if p == nil {
 		return false, team.ErrNone
 	}
+	// A repository the team shares may not have been brought in yet: a session
+	// only gives that a moment, and on a slow line it isn't enough. Sharing is
+	// worth the wait.
+	if _, err := a.Team.Of(ctx, p.ID); errors.Is(err, team.ErrNone) {
+		if err := a.Team.Adopt(ctx, *p); err != nil {
+			return false, err
+		}
+	}
 	return a.Team.Share(ctx, ref, p.ID, dir, wide)
 }
 

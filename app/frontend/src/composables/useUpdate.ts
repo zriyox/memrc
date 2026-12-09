@@ -7,14 +7,20 @@ import { say } from './useUi'
 export const update = shallowRef<Update | null>(null)
 export const showUpdate = ref(false)
 
-// look checks for a new version. Failing is only worth mentioning to someone
-// who asked.
+// The version the window has already offered, so the hourly look doesn't ask
+// again about the same one.
+let offered = ''
+
+// look checks for a new version, and offers it as soon as there's one. Failing
+// is only worth mentioning to someone who asked.
 export async function look(asked: boolean): Promise<void> {
   try {
     update.value = await api.checkUpdate(asked)
-    if (!asked) return
-    if (update.value.latest) showUpdate.value = true
-    else say(t('upToDate'))
+    const latest = update.value.latest
+    if (latest && (asked || latest !== offered)) {
+      offered = latest
+      showUpdate.value = true
+    } else if (asked) say(t('upToDate'))
   } catch (e) {
     if (asked) say(explain(codeOf(e)))
   }

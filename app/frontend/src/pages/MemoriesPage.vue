@@ -12,7 +12,7 @@ import { back, books, fold, unfold, visit } from '../composables/useBook'
 import { useLight } from '../composables/useLight'
 import { useLoad, version } from '../composables/useLoad'
 import { codeOf, day, explain, t, type Key } from '../composables/useText'
-import { attempt, nav, say } from '../composables/useUi'
+import { attempt, go, nav, say } from '../composables/useUi'
 
 const book = books.memories
 const picked = shallowRef<MemoryFull | null>(null)
@@ -20,7 +20,8 @@ const editing = ref(false)
 const searchBox = useTemplateRef('searchBox')
 const box = 'M4 7.5h6l1.5-2H20v13H4z'
 
-const projects = useLoad(() => api.projects())
+// This page is the user's own memories. What a team shares is on the team's page.
+const projects = useLoad(() => api.projects(true))
 const folders = computed(() => [{ id: 'global', name: t('global'), count: globals.value }, ...(projects.data.value ?? []).filter((p) => p.count)].filter((f) => f.id !== 'global' || globals.value !== 0))
 
 // What's in the unfolded folders, a hundred at a time.
@@ -29,10 +30,10 @@ const globals = computed(() => lists.global?.items.length)
 
 async function fill(folder: string): Promise<void> {
   const had = lists[folder]?.items.length ?? 0
-  const all = await attempt(() => api.memories('', folder, ''))
+  const all = await attempt(() => api.memories('', folder, '', true))
   if (!all) return
   while (all.items.length < had && all.next) {
-    const more = await attempt(() => api.memories('', folder, all.next))
+    const more = await attempt(() => api.memories('', folder, all.next, true))
     if (!more) break
     all.items.push(...more.items)
     all.next = more.next
@@ -42,7 +43,7 @@ async function fill(folder: string): Promise<void> {
 
 async function more(folder: string): Promise<void> {
   const list = lists[folder]!
-  const page = await attempt(() => api.memories('', folder, list.next))
+  const page = await attempt(() => api.memories('', folder, list.next, true))
   if (page) lists[folder] = { items: [...list.items, ...page.items], next: page.next }
 }
 
@@ -50,7 +51,9 @@ async function more(folder: string): Promise<void> {
 const hits = useLoad(
   async () => {
     const q = book.q.trim()
-    return q ? { q, ...(await api.find(q)) } : { q, items: (await api.memories('', '', '')).items as FoundRow[], total: 0 }
+    if (!q) return { q, items: (await api.memories('', '', '', true)).items as FoundRow[], total: 0 }
+    const found = await api.find(q)
+    return { q, items: found.items.filter((m) => !m.team), total: found.total }
   },
   () => editing.value,
 )
@@ -104,9 +107,11 @@ watch(
     nav.memory = ''
     book.q = ''
     came.value = { id, words: nav.words }
-    visit(book, id)
     const m = await attempt(() => api.memory(id))
-    if (m) unfold(book, m.projectId || 'global')
+    if (!m) return
+    if (m.team) return onTeamPage(m)
+    visit(book, id)
+    unfold(book, m.projectId || 'global')
   },
   { immediate: true },
 )
@@ -163,6 +168,24 @@ async function putAway(m: MemoryFull): Promise<void> {
   if (!book.open) picked.value = null
 }
 
+// A shared one is read where the team's things are.
+function onTeamPage(m: MemoryFull): void {
+  visit(books.team, `note/${m.projectId}/${m.id}`)
+  void go('team')
+}
+
+async function share(m: MemoryFull): Promise<void> {
+  const ok = await attempt(async () => {
+    await api.shareMemory(m.id, true)
+    return true
+  })
+  if (!ok) return
+  say(t('sharedMoved'))
+  await refresh()
+  if (book.open === m.id) book.open = ''
+  onTeamPage(m)
+}
+
 // What's in a project the team shares can be shared, once.
 const shelves = useLoad(() => api.shelves())
 const canShare = (m: MemoryFull) => m.kind !== 'user' && !!shelves.data.value?.some((s) => s.project && s.project === m.projectId && !s.memories.some((x) => x.id === m.id))
@@ -208,7 +231,7 @@ const about = (m: MemoryFull) => [kinds[m.kind] ? t(kinds[m.kind]!) : m.kind, da
         <button class="btn" type="button" :disabled="picked.readOnly" @click="editing = true">{{ t('edit') }}</button>
         <button v-if="picked.projectId || picked.home" class="btn" type="button" @click="move(picked)">{{ picked.projectId ? t('makeGlobal') : t('backToProject') }}</button>
         <button v-if="!picked.projectId" class="btn" type="button" @click="change(() => api.pin(picked!.id, !picked!.pinned), picked.pinned ? t('unpinned') : t('pinned'))">{{ picked.pinned ? t('unpin') : t('pin') }}</button>
-        <button v-if="canShare(picked)" class="btn" type="button" @click="change(() => api.shareMemory(picked!.id, true), t('sharedNote'))">{{ t('shareNote') }}</button>
+        <button v-if="canShare(picked)" class="btn" type="button" @click="share(picked)">{{ t('shareNote') }}</button>
         <button class="btn" type="button" @click="putAway(picked)">{{ t('archive') }}</button>
       </div>
       <p v-if="picked.readOnly" class="dim small">{{ t('claudeOwns') }}</p>

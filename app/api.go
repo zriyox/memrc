@@ -140,11 +140,12 @@ func (a *API) Home() (homeView, error) {
 }
 
 // Memories lists memories. scope is empty for all, "global", or a project's ID.
-func (a *API) Memories(q, scope, cursor string) (page[memoryRow], error) {
+// personal leaves out what a team shares: that's on the team's page.
+func (a *API) Memories(q, scope, cursor string, personal bool) (page[memoryRow], error) {
 	return with(a, func(ctx context.Context, app *core.App) (page[memoryRow], error) {
 		from, _ := strconv.Atoi(cursor)
 		from = max(from, 0)
-		all, err := findMemories(ctx, app, q, scope, from)
+		all, err := findMemories(ctx, app, q, scope, from, personal)
 		if err != nil {
 			return page[memoryRow]{}, err
 		}
@@ -198,8 +199,8 @@ func (a *API) Find(q string) (found[foundRow], error) {
 }
 
 // findMemories returns a page of memories, and one more if there are more.
-func findMemories(ctx context.Context, app *core.App, q, scope string, from int) ([]memory.Memory, error) {
-	f := memory.Filter{Global: scope == "global", Skip: from, Limit: pageSize + 1}
+func findMemories(ctx context.Context, app *core.App, q, scope string, from int, personal bool) ([]memory.Memory, error) {
+	f := memory.Filter{Global: scope == "global", Skip: from, Limit: pageSize + 1, Personal: personal}
 	if scope != "" && !f.Global {
 		f.ProjectID, f.Only = scope, true
 	}
@@ -210,9 +211,13 @@ func findMemories(ctx context.Context, app *core.App, q, scope string, from int)
 	if err != nil {
 		return nil, err
 	}
+	var shared map[string]bool
+	if personal {
+		shared = teamHas(ctx, app)
+	}
 	var all []memory.Memory
 	for _, h := range hits {
-		if f.Global && h.Memory.ProjectID != "" || f.Only && h.Memory.ProjectID != scope {
+		if f.Global && h.Memory.ProjectID != "" || f.Only && h.Memory.ProjectID != scope || shared[h.Memory.ID] {
 			continue
 		}
 		all = append(all, h.Memory)
@@ -220,9 +225,10 @@ func findMemories(ctx context.Context, app *core.App, q, scope string, from int)
 	return all[min(from, len(all)):], nil
 }
 
-// Projects lists the projects that have memories, the biggest first.
-func (a *API) Projects() ([]projectRow, error) {
-	return with(a, func(ctx context.Context, app *core.App) ([]projectRow, error) { return projectRows(ctx, app) })
+// Projects lists the projects that have memories, the biggest first. personal
+// counts only those no team shares.
+func (a *API) Projects(personal bool) ([]projectRow, error) {
+	return with(a, func(ctx context.Context, app *core.App) ([]projectRow, error) { return projectRows(ctx, app, personal) })
 }
 
 // Memory returns one memory in full.

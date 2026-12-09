@@ -172,10 +172,10 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Memory, error) {
 // Stats sums up what there is.
 func (s *Service) Stats(ctx context.Context) (Stats, error) { return stats(ctx, s.db.Read()) }
 
-// CountByProject says how many memories each project has. Global ones are under
-// an empty ID.
-func (s *Service) CountByProject(ctx context.Context) (map[string]int, error) {
-	return countByProject(ctx, s.db.Read())
+// CountByProject says how many memories each project has, or only those no team
+// shares. Global ones are under an empty ID.
+func (s *Service) CountByProject(ctx context.Context, personal bool) (map[string]int, error) {
+	return countByProject(ctx, s.db.Read(), personal)
 }
 
 // ClaudeManages is true while Claude's own copy of a memory is the one that

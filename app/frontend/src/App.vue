@@ -97,7 +97,7 @@ onMounted(async () => {
   }
   ready.value = true
   void look(false)
-  setInterval(() => void look(false), 3_600_000) // it only really looks once a day
+  setInterval(() => void look(false), 3_600_000)
 })
 onUnmounted(() => {
   removeEventListener('keydown', press)

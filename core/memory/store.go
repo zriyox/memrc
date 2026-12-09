@@ -118,6 +118,9 @@ func list(ctx context.Context, q db.Q, f Filter) ([]Memory, error) {
 		where += ` AND (project_id IS NULL OR project_id = ?)`
 		args = append(args, f.ProjectID)
 	}
+	if f.Personal {
+		where += ` AND ` + personal
+	}
 	if f.Limit == 0 {
 		f.Limit = -1
 	}
@@ -147,8 +150,16 @@ func stats(ctx context.Context, q db.Q) (s Stats, err error) {
 
 // countByProject says how many memories each project has. Global ones are under
 // an empty ID.
-func countByProject(ctx context.Context, q db.Q) (map[string]int, error) {
-	rows, err := q.QueryContext(ctx, `SELECT ifnull(project_id, ''), count(*) FROM memory WHERE state <> 'archived' GROUP BY 1`)
+// personal is true of a memory no team shares. Sharing is the team's business,
+// but it's noted in the same database.
+const personal = `id NOT IN (SELECT memory_id FROM team_memory)`
+
+func countByProject(ctx context.Context, q db.Q, mine bool) (map[string]int, error) {
+	where := `state <> 'archived'`
+	if mine {
+		where += ` AND ` + personal
+	}
+	rows, err := q.QueryContext(ctx, `SELECT ifnull(project_id, ''), count(*) FROM memory WHERE `+where+` GROUP BY 1`)
 	if err != nil {
 		return nil, db.Explain(err)
 	}

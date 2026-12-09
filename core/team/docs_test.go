@@ -86,7 +86,8 @@ func TestPagesWrittenOffline(t *testing.T) {
 func TestPagesThatStayHere(t *testing.T) {
 	_, _, ann, _, a, _ := pair(t)
 	r, _ := ann.Of(ctx, ann.in(a).ID)
-	for _, p := range []Page{{Body: "no title"}, {Title: "No text"}, {Title: "Home", Body: "it's in /Us" + "ers/ann/secret"}} {
+	// A path on this computer is no reason: see TestWhatHasPathsInItIsSharedAllTheSame.
+	for _, p := range []Page{{Body: "no title"}, {Title: "No text"}} {
 		if err := ann.Write(ctx, r, p, a); err == nil {
 			t.Errorf("%+v", p)
 		}

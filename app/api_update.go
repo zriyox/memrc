@@ -15,7 +15,10 @@ import (
 )
 
 // version is this build's, set by scripts/build-app.sh.
-var version = "0.0.0"
+var version = unreleased
+
+// What a build has that no release stamped.
+const unreleased = "0.0.0"
 
 // releases is where new versions come from. The private half of the key is in
 // the repository's secrets, and nowhere near the code.
@@ -32,8 +35,10 @@ func decode(key string) []byte {
 	return raw
 }
 
-// checkEvery is how often the app looks by itself.
-const checkEvery = 24 * time.Hour
+// checkEvery is how often the app looks by itself. A version released in the
+// afternoon should reach people the same day; an office of a dozen still stays
+// far below what GitHub lets one address ask.
+const checkEvery = time.Hour
 
 // updateView is what there is to know about updating.
 type updateView struct {
@@ -44,8 +49,9 @@ type updateView struct {
 	Can     bool   `json:"can"`  // or the user has to do it by hand
 }
 
-// CheckUpdate looks for a new version. Unless asked to, only once a day, and not
-// at all if that's switched off.
+// CheckUpdate looks for a new version. Unless asked to, only once an hour, and
+// not at all if that's switched off, or if this was built here rather than
+// released: nobody wants a build they're trying out replaced.
 func (a *API) CheckUpdate(now bool) (updateView, error) {
 	return with(a, func(ctx context.Context, app *core.App) (updateView, error) {
 		v := updateView{Current: version, Can: replaceable(whereWeAre())}
@@ -59,7 +65,7 @@ func (a *API) CheckUpdate(now bool) (updateView, error) {
 			return v, err
 		}
 		at, _ := strconv.ParseInt(last, 10, 64)
-		if !now && (!v.Auto || a.found.Version == "" && time.Since(time.UnixMilli(at)) < checkEvery) {
+		if !now && (!v.Auto || version == unreleased || a.found.Version == "" && time.Since(time.UnixMilli(at)) < checkEvery) {
 			return v, nil
 		}
 		if a.found, err = releases.Latest(ctx); err != nil {

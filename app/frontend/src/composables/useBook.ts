@@ -9,9 +9,10 @@ export interface Book {
   past: string[] // what was open before, for going back
   down: Record<string, number> // how far down each was read
   side: number // and how far down the contents
+  who: string // whose things are shown, a member's ID; empty for everyone's
 }
 
-const make = (): Book => ({ open: '', q: '', folders: [], past: [], down: {}, side: 0 })
+const make = (): Book => ({ open: '', q: '', folders: [], past: [], down: {}, side: 0, who: '' })
 export const books = reactive({ memories: make(), team: make(), keys: make() })
 
 const farBack = 50

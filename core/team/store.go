@@ -285,9 +285,9 @@ func newsFor(ctx context.Context, q db.Q, r Repo, after int64) ([]News, error) {
 // viewFor lists the memories a team shares, with who wrote them.
 func viewFor(ctx context.Context, q db.Q) ([]Shared, error) {
 	return list(ctx, q, func(row interface{ Scan(...any) error }) (x Shared, err error) {
-		err = row.Scan(&x.MemoryID, &x.TeamID, &x.Repo, &x.Who, &x.Mine, &x.Mark)
+		err = row.Scan(&x.MemoryID, &x.TeamID, &x.Repo, &x.Who, &x.Author, &x.Mine, &x.Sent, &x.Mark)
 		return x, err
-	}, `SELECT t.memory_id, t.team_id, t.repo, ifnull(CASE p.note WHEN '' THEN p.name ELSE p.note END, ''), t.author = g.member_id, ifnull(k.mark, '')
+	}, `SELECT t.memory_id, t.team_id, t.repo, ifnull(CASE p.note WHEN '' THEN p.name ELSE p.note END, ''), t.author, t.author = g.member_id, t.rev > 0, ifnull(k.mark, '')
 		FROM team_memory t JOIN team g ON g.id = t.team_id
 		LEFT JOIN team_member p ON p.team_id = t.team_id AND p.id = t.author
 		LEFT JOIN memory_mark k ON k.memory_id = t.memory_id`)
