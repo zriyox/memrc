@@ -172,8 +172,8 @@ func TestWhatCannotBeShared(t *testing.T) {
 		t.Errorf("a habit: %v", err)
 	}
 	path := ann.adds(pr, "logs", "in "+os.Getenv("HOME")+"/logs")
-	if _, err := ann.Share(ctx, path.ID, pr.ID, pr.Root, false); !errors.Is(err, ErrPersonal) {
-		t.Errorf("a path on this computer: %v", err)
+	if _, err := ann.Share(ctx, path.ID, pr.ID, pr.Root, false); err != nil {
+		t.Errorf("a path on this computer is no reason to keep it: %v", err)
 	}
 	if _, err := ann.Share(ctx, m.ID, ann.in(w.code("private", "git@git.example.com:ann/private.git")).ID, "", false); !errors.Is(err, ErrNone) {
 		t.Errorf("a project that isn't shared: %v", err)

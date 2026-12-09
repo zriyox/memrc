@@ -73,6 +73,7 @@ type Shared struct {
 	Envs            []SharedEnv
 	Locked          bool // we haven't been let in yet
 	Who             string
+	Author          string // their ID in the team
 	At              int64
 	rev             int64
 	ring            int64
@@ -123,7 +124,7 @@ func (k *TeamKeys) list(ctx context.Context, r team.Repo) ([]Shared, error) {
 		if json.Unmarshal(it.Data, &said) != nil {
 			continue
 		}
-		x := Shared{ID: it.ID, Name: said.Name, Group: said.Group, Who: who[it.Author], At: it.At, rev: it.Rev, ring: said.Epoch}
+		x := Shared{ID: it.ID, Name: said.Name, Group: said.Group, Who: who[it.Author], Author: it.Author, At: it.At, rev: it.Rev, ring: said.Epoch}
 		ring, ok := rings[said.Epoch]
 		if ok {
 			x.inside, err = unlock(ring, r, it.ID, said.Box)

@@ -21,7 +21,7 @@ let timer = 0
 async function look(): Promise<void> {
   const asked = q.value.trim()
   try {
-    const got = asked ? await api.find(asked) : { items: (await api.memories('', '', '')).items.slice(0, 8), total: 0 }
+    const got = asked ? await api.find(asked) : { items: (await api.memories('', '', '', false)).items.slice(0, 8), total: 0 }
     if (asked !== q.value.trim()) return
     found.value = { q: asked, items: got.items.slice(0, most), total: got.total }
     at.value = 0

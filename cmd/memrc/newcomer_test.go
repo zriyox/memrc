@@ -45,3 +45,28 @@ func TestANewcomerPicksNothingAndStillGetsTheTeamsRepositories(t *testing.T) {
 		t.Log("the memory only showed up in the second session")
 	}
 }
+
+// A session only gives bringing a repository in a moment, and on a slow line,
+// or before any session at all, that isn't enough. What the agent shares with
+// the team goes all the same, and Ann gets it.
+func TestSharingBringsTheRepositoryInIfNoSessionDid(t *testing.T) {
+	o := newOffice(t)
+	o.ann.ok("team", "join", o.url, "--name", "Ann")
+	o.ann.ok("team", "add")
+	c := o.bob.cmd("team", "join", o.url, "--name", "Bob")
+	c.Dir = o.bob.home
+	if raw, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, raw)
+	}
+	said := o.bob.ok("add", "--new", "--team", "--title", "the gateway needs a restart", "--body", "after editing /Users/"+"Bob/work/gateway/conf")
+	if !strings.Contains(said, "shared with colleagues") {
+		t.Fatalf("bob's memory stayed his: %s", said)
+	}
+	got := o.ann.begins("s1")
+	if !strings.Contains(got, "the gateway needs a restart") {
+		t.Fatalf("ann didn't get it:\n%s", got)
+	}
+	if body := o.ann.ok("recall", "gateway restart"); !strings.Contains(body, "gateway") {
+		t.Fatalf("%s", body)
+	}
+}

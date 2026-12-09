@@ -40,7 +40,11 @@ const notes: TeamNote[] = [
   note('n3', pick('The orders API returns cents', '订单接口返回的是分'), pick('Divide by 100.', '先除以 100。'), 'web-shop', wang, '', query.has('clash') ? pick('It returns euros now', '现在返回的是元了') : ''),
   note('n4', pick('Invoices come from a queue', '发票是队列里生成的'), '', 'billing', li),
   note('n5', pick('Run the checks before you commit', '提交前先跑一遍检查'), '', '', wang),
+  { ...note('n6', pick('Staging resets every night', '测试环境每晚重置'), '', 'web-shop', pick('Chen', '小陈')), mine: true },
 ]
+// The member who goes by a name, and what's waiting to be sent.
+const idOf = (who: string) => teams[0]?.members.find((m) => m.name === who)?.id ?? ''
+const pending = new Set(['n6'])
 const param = (name: string, plain = '') => ({ name, secret: !plain, plain, shared: [] as string[], canRevert: false })
 const keys: (TeamKey & { project: string })[] = [
   { project: 'web-shop', id: 'k1', name: pick('Text messages', '短信接口'), kind: 'api', who: wang, at: now - 3 * day, locked: false, print: '', envs: [{ name: 'dev', params: [param('SMS_URL', 'https://sms.example.com'), param('SMS_KEY')] }, { name: 'prod', params: [param('SMS_URL', 'https://sms.example.com'), param('SMS_KEY')] }], uses: [
@@ -125,10 +129,10 @@ export const demoTeam = {
   shelves: async () => {
     const of = (project: string): Shelf => ({
       project, name: project, team: 't1',
-      docs: docs.filter((d) => d.project === project && !d.map).map((d) => ({ id: d.id, title: d.title, kind: '', stale: '' })),
-      maps: docs.filter((d) => d.project === project && d.map).map((d) => ({ id: d.id, title: d.title, kind: '', stale: d.stale })),
-      memories: notes.filter((n) => n.projectId === project && n.state === 'live').map((n) => ({ id: n.id, title: n.title, kind: '', stale: n.stale })),
-      keys: project ? keys.filter((k) => k.project === project).map((k) => ({ id: k.id, title: k.name, kind: k.kind, stale: '' })) : [],
+      docs: docs.filter((d) => d.project === project && !d.map).map((d) => ({ id: d.id, title: d.title, kind: '', stale: '', by: idOf(d.who) })),
+      maps: docs.filter((d) => d.project === project && d.map).map((d) => ({ id: d.id, title: d.title, kind: '', stale: d.stale, by: idOf(d.who) })),
+      memories: notes.filter((n) => n.projectId === project && n.state === 'live').map((n) => ({ id: n.id, title: n.title, kind: '', stale: n.stale, by: idOf(n.who), pending: pending.has(n.id) })),
+      keys: project ? keys.filter((k) => k.project === project).map((k) => ({ id: k.id, title: k.name, kind: k.kind, stale: '', by: idOf(k.who) })) : [],
       waiting: project === 'web-shop' ? waiting : [],
     })
     const all = teams.flatMap((x) => x.repos.map((r) => of(r.project)))

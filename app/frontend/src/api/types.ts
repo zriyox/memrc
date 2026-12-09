@@ -195,6 +195,8 @@ export interface Leaf {
   title: string
   kind: string
   stale: '' | 'stale' | 'absent'
+  by?: string // who wrote it: a member's ID
+  pending?: boolean // shared here, not on the team's server yet
 }
 
 export interface Asking {
@@ -294,8 +296,8 @@ export interface Api {
   findInTeam(q: string): Promise<TeamHit[]>
   version(): Promise<string>
   home(): Promise<Home>
-  memories(q: string, scope: string, cursor: string): Promise<Page<MemoryRow>>
-  projects(): Promise<ProjectRow[]>
+  memories(q: string, scope: string, cursor: string, personal: boolean): Promise<Page<MemoryRow>>
+  projects(personal: boolean): Promise<ProjectRow[]>
   memory(id: string): Promise<MemoryFull>
   saveMemory(id: string, rev: string, title: string, body: string): Promise<MemoryFull>
   archiveMemory(id: string): Promise<void>

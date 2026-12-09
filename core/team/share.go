@@ -4,18 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"regexp"
 	"strings"
 
 	"github.com/zriyox/memrc/core/commit"
 	"github.com/zriyox/memrc/core/memory"
-	"github.com/zriyox/memrc/internal/home"
 	"github.com/zriyox/memrc/internal/teamapi"
 	"github.com/zriyox/memrc/internal/text"
 )
-
-// someonesHome is a path that only makes sense on one computer.
-var someonesHome = regexp.MustCompile(`/Users/[^/\s"']+/|[A-Za-z]:\\+Users\\`)
 
 // Share gives a memory to the team: those who work on the project it's in, or
 // all of them if wide. It reports whether that's how wide it got.
@@ -79,11 +74,12 @@ func (s *Service) Share(ctx context.Context, ref, projectID, root string, wide b
 	})
 }
 
-// mayShare refuses what's nobody else's business.
+// mayShare refuses what's nobody else's business: what the user is like, and
+// keys. Paths on this computer are no reason: they go out from home on.
 func mayShare(m memory.Memory) error {
 	all := strings.Join([]string{m.Title, m.Summary, m.Body, m.Quote}, "\n")
-	switch h := home.User(); {
-	case m.Kind == "user", someonesHome.MatchString(all), h != "" && strings.Contains(all, h):
+	switch {
+	case m.Kind == "user":
 		return ErrPersonal
 	case text.HasKey(all):
 		return memory.ErrLooksSecret
@@ -127,7 +123,9 @@ type Shared struct {
 	MemoryID, TeamID string
 	Repo             string // empty for every project of the team
 	Who              string // who changed it last
+	Author           string // their ID in the team
 	Mine             bool
+	Sent             bool   // the team's server has it
 	Mark             string // the code it's about
 }
 

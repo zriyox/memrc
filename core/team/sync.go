@@ -175,7 +175,7 @@ func (s *Service) item(ctx context.Context, x shared) (memory.Memory, teamapi.It
 }
 
 func encode(m memory.Memory, mark string) (json.RawMessage, error) {
-	out := teamapi.Memory{Title: m.Title, Summary: m.Summary, Body: m.Body, Quote: m.Quote, Kind: m.Kind, Agent: m.Agent}
+	out := teamapi.Memory{Title: homeless(m.Title), Summary: homeless(m.Summary), Body: homeless(m.Body), Quote: homeless(m.Quote), Kind: m.Kind, Agent: m.Agent}
 	if mark != "" {
 		if err := json.Unmarshal([]byte(mark), &out.Mark); err != nil {
 			return nil, err

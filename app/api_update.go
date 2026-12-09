@@ -32,8 +32,10 @@ func decode(key string) []byte {
 	return raw
 }
 
-// checkEvery is how often the app looks by itself.
-const checkEvery = 24 * time.Hour
+// checkEvery is how often the app looks by itself. A version released in the
+// afternoon should reach people the same day; an office of a dozen still stays
+// far below what GitHub lets one address ask.
+const checkEvery = time.Hour
 
 // updateView is what there is to know about updating.
 type updateView struct {

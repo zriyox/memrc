@@ -8,7 +8,6 @@ import (
 
 	"github.com/zriyox/memrc/core/commit"
 	"github.com/zriyox/memrc/core/memory"
-	"github.com/zriyox/memrc/internal/home"
 	"github.com/zriyox/memrc/internal/teamapi"
 	"github.com/zriyox/memrc/internal/text"
 )
@@ -37,13 +36,11 @@ func (p *Page) Check(ctx context.Context, root string) error {
 }
 
 func (p *Page) mayShare() error {
-	p.Title, p.Body = text.OneLine(p.Title), strings.TrimSpace(p.Body)
+	p.Title, p.Body = homeless(text.OneLine(p.Title)), homeless(strings.TrimSpace(p.Body))
 	all := p.Title + "\n" + p.Body
-	switch h := home.User(); {
+	switch {
 	case p.Title == "" || p.Body == "" || utf8.RuneCountInString(p.Title) > maxTitle:
 		return ErrBadPage
-	case someonesHome.MatchString(all), h != "" && strings.Contains(all, h):
-		return ErrPersonal
 	case text.HasKey(all):
 		return memory.ErrLooksSecret
 	}

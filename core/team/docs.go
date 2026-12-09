@@ -15,6 +15,7 @@ type Doc struct {
 	Map                     bool
 	Repo                    Repo
 	Who                     string
+	Author                  string // their ID in the team
 	At, Rev                 int64
 	Mark                    *teamapi.Mark
 }
@@ -37,7 +38,7 @@ func (s *Service) Docs(ctx context.Context, r Repo) ([]Doc, error) {
 		for _, it := range all {
 			var d teamapi.Doc
 			if json.Unmarshal(it.Data, &d) == nil {
-				out = append(out, Doc{it.ID, d.Title, d.Folder, d.Body, kind == teamapi.KindMap, r, who[it.Author], it.At, it.Rev, d.Mark})
+				out = append(out, Doc{it.ID, d.Title, d.Folder, d.Body, kind == teamapi.KindMap, r, who[it.Author], it.Author, it.At, it.Rev, d.Mark})
 			}
 		}
 	}
@@ -76,7 +77,7 @@ func (s *Service) SaveDoc(ctx context.Context, d Doc, root, agent string) (Doc, 
 		}
 		d.Mark = mark
 	}
-	it, err := s.Put(ctx, d.Repo, teamapi.Item{ID: d.ID, Kind: kind, Rev: d.Rev}, teamapi.Doc{Title: d.Title, Folder: d.Folder, Body: d.Body, Agent: agent, Mark: d.Mark})
+	it, err := s.Put(ctx, d.Repo, teamapi.Item{ID: d.ID, Kind: kind, Rev: d.Rev}, teamapi.Doc{Title: homeless(d.Title), Folder: d.Folder, Body: homeless(d.Body), Agent: agent, Mark: d.Mark})
 	if err != nil {
 		return d, err
 	}

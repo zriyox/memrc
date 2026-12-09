@@ -31,6 +31,9 @@ type leaf struct {
 	Title string `json:"title"`
 	Kind  string `json:"kind"`  // of a key: ssh, db or api
 	Stale string `json:"stale"` // stale or absent, if the code says so
+	By    string `json:"by"`    // who wrote it, their ID in the team
+	// Pending is a memory shared here that the team's server doesn't have yet.
+	Pending bool `json:"pending"`
 }
 
 // askView is a colleague who'd like to use a project's keys.
@@ -118,7 +121,7 @@ func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Mem
 		return s, err
 	}
 	for _, d := range docs {
-		x := leaf{ID: d.ID, Title: d.Title}
+		x := leaf{ID: d.ID, Title: d.Title, By: d.Author}
 		if d.Map {
 			x.Stale = staleness(app.Team.Label(ctx, d, p.Root))
 			s.Maps = append(s.Maps, x)
@@ -128,7 +131,7 @@ func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Mem
 	}
 	for _, m := range all {
 		if x, ok := shared[m.ID]; ok && x.TeamID == r.TeamID && x.Repo == r.ID {
-			s.Memories = append(s.Memories, leaf{ID: m.ID, Title: m.Title})
+			s.Memories = append(s.Memories, leaf{ID: m.ID, Title: m.Title, By: x.Author, Pending: !x.Sent})
 		}
 	}
 	keys, err := app.TeamKeys.List(ctx, r.ProjectID)
@@ -136,7 +139,7 @@ func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Mem
 		return s, err
 	}
 	for _, k := range keys {
-		s.Keys = append(s.Keys, leaf{ID: k.ID, Title: k.Name, Kind: k.Group})
+		s.Keys = append(s.Keys, leaf{ID: k.ID, Title: k.Name, Kind: k.Group, By: k.Author})
 	}
 	waiting, err := app.TeamKeys.Waiting(ctx, r)
 	for _, w := range waiting {
@@ -149,7 +152,7 @@ func wideShelf(t team.Team, all []memory.Memory, shared map[string]team.Shared) 
 	s := emptyShelf("", "", t.ID)
 	for _, m := range all {
 		if x, ok := shared[m.ID]; ok && x.TeamID == t.ID && x.Repo == "" {
-			s.Memories = append(s.Memories, leaf{ID: m.ID, Title: m.Title})
+			s.Memories = append(s.Memories, leaf{ID: m.ID, Title: m.Title, By: x.Author, Pending: !x.Sent})
 		}
 	}
 	return s
