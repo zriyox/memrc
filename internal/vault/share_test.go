@@ -67,7 +67,4 @@ func TestLockingTheSameThingTwiceLooksDifferent(t *testing.T) {
 	if bytes.Equal(a, b) || bytes.Equal(c, d) {
 		t.Error("someone watching could tell")
 	}
-	if len(Print(ann.Public())) != 9 {
-		t.Error(Print(ann.Public()))
-	}
 }

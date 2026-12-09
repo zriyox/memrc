@@ -15,7 +15,6 @@ type teamKeyView struct {
 	Who    string    `json:"who"`
 	At     int64     `json:"at"`
 	Locked bool      `json:"locked"`
-	Print  string    `json:"print"` // what a colleague sees when we ask
 	Envs   []envView `json:"envs"`
 	Uses   []useView `json:"uses"`
 }
@@ -41,10 +40,7 @@ func (a *API) TeamKey(projectID, id string) (teamKeyView, error) {
 		if err != nil {
 			return teamKeyView{}, err
 		}
-		v := teamKeyView{x.ID, x.Name, x.Group, x.Who, x.At, x.Locked, "", []envView{}, []useView{}}
-		if x.Locked {
-			v.Print = app.TeamKeys.Print(ctx, r)
-		}
+		v := teamKeyView{x.ID, x.Name, x.Group, x.Who, x.At, x.Locked, []envView{}, []useView{}}
 		for _, e := range x.Envs {
 			ev := envView{e.Name, []keyParam{}}
 			for _, p := range e.Params {
@@ -117,17 +113,6 @@ func (a *API) ReplaceTeamKey(projectID, id, env, param, value string) error {
 func (a *API) RemoveTeamKey(projectID, id string) error {
 	return do(a, func(ctx context.Context, app *core.App) error {
 		return app.TeamKeys.Remove(ctx, projectID, id, secret.By{})
-	})
-}
-
-// AllowMember lets a colleague use a project's keys.
-func (a *API) AllowMember(projectID, member string) error {
-	return do(a, func(ctx context.Context, app *core.App) error {
-		r, err := app.Team.Of(ctx, projectID)
-		if err != nil {
-			return err
-		}
-		return app.TeamKeys.Approve(ctx, r, member)
 	})
 }
 

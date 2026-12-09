@@ -278,7 +278,7 @@ export const zh = {
   errPersonal: '这条讲的是你个人，没有共享',
   errNoHistory: '这里没有 git 记录',
   errShallow: '代码只拉了最近几次提交，先补全',
-  errAskFirst: '要等一位同事同意，已经替你问了',
+  errKeysNotYet: '等任意一位同事的 memrc 开着就能用，不用谁同意。过一会儿再试',
   errWhichEnv: '先说清楚用哪个环境',
   errTeamPassword: '团队密码不对',
   errRemoved: '你已经不在这个团队里了',

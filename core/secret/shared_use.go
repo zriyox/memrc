@@ -16,7 +16,7 @@ import (
 // pick chooses an environment. Nobody gets production without asking for it.
 func (x Shared) pick(env string) (string, error) {
 	if x.Locked {
-		return "", ErrAsk
+		return "", ErrNotYet
 	}
 	if env = Env(env); env != "" {
 		if _, ok := x.inside[env]; !ok {
@@ -40,7 +40,7 @@ func (k *TeamKeys) Run(ctx context.Context, projectID, ref, env string, by By, o
 		return 0, err
 	}
 	if x.Locked {
-		return 0, k.knock(ctx, r)
+		return 0, k.arrive(ctx, r)
 	}
 	if env, err = x.pick(env); err != nil {
 		return 0, err

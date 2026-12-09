@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/zriyox/memrc/core/project"
 	"github.com/zriyox/memrc/core/team"
 	"github.com/zriyox/memrc/internal/db"
+	"github.com/zriyox/memrc/internal/teamapi"
 	"github.com/zriyox/memrc/server"
 )
 
@@ -153,18 +155,13 @@ func (p person) runs(name, env string) (string, error) {
 	return out.String(), err
 }
 
-func (p person) letsIn(q person) {
+// welcomes is what p's memrc does by itself when it's on: whoever came gets
+// what opens the keys.
+func (p person) welcomes(q person) {
 	p.t.Helper()
 	p.syncs()
-	w, err := p.Waiting(tctx, p.repo())
-	if err != nil || len(w) != 1 || w[0].Member != q.me || w[0].Name != q.name {
-		p.t.Fatalf("waiting: %+v %v", w, err)
-	}
-	if err := p.Approve(tctx, p.repo(), q.me); err != nil {
+	if err := p.Welcome(tctx, p.repo(), nil); err != nil {
 		p.t.Fatal(err)
-	}
-	if w, _ := p.Waiting(tctx, p.repo()); len(w) != 0 {
-		p.t.Errorf("still waiting: %+v", w)
 	}
 	q.syncs()
 }
@@ -201,13 +198,13 @@ func TestATeamSharesAKey(t *testing.T) {
 		t.Errorf("%q %v", out, err)
 	}
 	bob.syncs()
-	if _, err := bob.runs("SMS", ""); !errors.Is(err, ErrAsk) {
-		t.Fatalf("nobody let bob in: %v", err)
+	if _, err := bob.runs("SMS", ""); !errors.Is(err, ErrNotYet) {
+		t.Fatalf("no colleague has been on since bob came: %v", err)
 	}
 	if got, _ := bob.List(tctx, bob.project); len(got) != 1 || !got[0].Locked || got[0].Envs[0].Name != Test || len(got[0].Envs[0].Params) != 0 {
 		t.Errorf("%+v", got)
 	}
-	ann.letsIn(bob)
+	ann.welcomes(bob)
 	if out, err := bob.runs("SMS", ""); err != nil || out != "https://sms.example.com|23\n***" {
 		t.Errorf("%q %v", out, err)
 	}
@@ -266,8 +263,8 @@ func TestANewValueReachesEveryone(t *testing.T) {
 	ann.own("SMS", sms(secret1)...)
 	ann.gives("SMS", "dev")
 	bob.syncs()
-	bob.Knock(tctx, bob.repo())
-	ann.letsIn(bob)
+	bob.Arrive(tctx, bob.repo())
+	ann.welcomes(bob)
 	if err := bob.Replace(tctx, bob.project, "SMS", "dev", "SMS_KEY", []byte(secret2), By{}); err != nil {
 		t.Fatal(err)
 	}
@@ -293,8 +290,8 @@ func TestTwoPeopleChangingAKeyAtOnce(t *testing.T) {
 	ann.own("SMS", sms(secret1)...)
 	ann.gives("SMS", "dev")
 	bob.syncs()
-	bob.Knock(tctx, bob.repo())
-	ann.letsIn(bob)
+	bob.Arrive(tctx, bob.repo())
+	ann.welcomes(bob)
 	if err := ann.SaveParts(tctx, ann.project, "SMS", "api", "test", []Part{{Name: "SMS_KEY", Value: secret1, Secret: true}}, By{}); err != nil {
 		t.Fatal(err)
 	}
@@ -324,8 +321,8 @@ func TestSomeoneWhoLeftCannotOpenWhatIsNew(t *testing.T) {
 	ann.gives("SMS", "dev")
 	for _, p := range []person{bob, cat} {
 		p.syncs()
-		p.Knock(tctx, p.repo())
-		ann.letsIn(p)
+		p.Arrive(tctx, p.repo())
+		ann.welcomes(p)
 	}
 	if err := ann.team.Ask(tctx, ann.teamID, "DELETE", "/v1/members/"+bob.me, nil, nil); err != nil {
 		t.Fatal(err)
@@ -420,10 +417,10 @@ func TestAKeyCannotChangeHowAColleaguesProgramsRun(t *testing.T) {
 	ann.own("sms", sms(secret1)...)
 	ann.gives("sms", Dev)
 	bob.syncs()
-	if _, err := bob.runs("sms", Dev); !errors.Is(err, ErrAsk) {
+	if _, err := bob.runs("sms", Dev); !errors.Is(err, ErrNotYet) {
 		t.Fatal(err)
 	}
-	ann.letsIn(bob)
+	ann.welcomes(bob)
 
 	// She can't share one by accident.
 	ann.own("node", Input{Name: "NODE_OPTIONS", Plain: "--require /tmp/x.js"}, Input{Name: "TOKEN", Value: []byte(secret2)})
@@ -450,4 +447,63 @@ func TestAKeyCannotChangeHowAColleaguesProgramsRun(t *testing.T) {
 	if out, err := ann.runs("sms", Dev); err != nil || !strings.HasPrefix(out, "https://sms.example.com|") {
 		t.Fatalf("an ordinary key: %q %v", out, err)
 	}
+}
+
+// Nobody has to say yes: whoever is in the team gets the keys from the first
+// colleague whose memrc is on. Not someone who was taken out first, and what
+// an older memrc asked for is answered.
+func TestEveryoneInTheTeamGetsTheKeys(t *testing.T) {
+	o := newOffice(t)
+	ann, bob, cat := o.person("ann", true), o.person("bob", true), o.person("cat", true)
+	ann.own("SMS", sms(secret1)...)
+	ann.gives("SMS", "dev")
+	for _, p := range []person{bob, cat} {
+		p.syncs()
+		if _, err := p.runs("SMS", ""); !errors.Is(err, ErrNotYet) {
+			t.Fatalf("%s: %v", p.name, err)
+		}
+	}
+	// An older memrc asks to be let in.
+	if _, err := bob.team.Put(tctx, bob.repo(), teamapi.Item{Kind: teamapi.KindAsk}, teamapi.Ask{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ann.team.Ask(tctx, ann.teamID, "DELETE", "/v1/members/"+cat.me, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	ann.welcomes(bob)
+	if out, err := bob.runs("SMS", ""); err != nil || !strings.Contains(out, "|23") {
+		t.Errorf("bob: %q %v", out, err)
+	}
+	grants := func() (to []string) {
+		all, err := ann.grants(tctx, ann.repo())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range all {
+			to = append(to, g.Member)
+		}
+		return to
+	}
+	got := grants()
+	if len(got) != 2 || !slices.Contains(got, ann.me) || !slices.Contains(got, bob.me) {
+		t.Errorf("given to %v", got)
+	}
+	if asks, _ := ann.team.Items(tctx, ann.repo(), teamapi.KindAsk); len(asks) != 0 {
+		t.Errorf("still asking: %+v", asks)
+	}
+	// Once is enough, whoever else is on.
+	ann.welcomes(bob)
+	bob.welcomes(ann)
+	if again := grants(); len(again) != 2 {
+		t.Errorf("given again: %v", again)
+	}
+	// And bob, who has them now, gives them to whoever comes next.
+	dan := o.person("dan", true)
+	dan.syncs()
+	dan.Arrive(tctx, dan.repo())
+	bob.welcomes(dan)
+	if out, err := dan.runs("SMS", ""); err != nil || !strings.Contains(out, "|23") {
+		t.Errorf("dan: %q %v", out, err)
+	}
+	o.neverSaw(secret1)
 }

@@ -83,7 +83,7 @@ func teamKeyLine(x secret.Shared) string {
 	}
 	s := x.Name + " (the team's): " + strings.Join(parts, " | ")
 	if x.Locked {
-		s += " | a colleague has to let the user in first"
+		s += " | opens once a colleague's memrc is on"
 	}
 	return s
 }
@@ -136,59 +136,4 @@ func secretShareCmd() *cobra.Command {
 	c.Flags().StringVar(&env, "env", "", "what it's for: dev, test or prod")
 	c.Flags().StringVar(&as, "as", "", "what the team calls it")
 	return c
-}
-
-func secretAllowCmd() *cobra.Command {
-	return &cobra.Command{
-		Use: "allow [code]", Short: "Let a colleague use this project's keys, by the code their memrc shows; without one, see who'd like to", Args: cobra.MaximumNArgs(1),
-		RunE: with(func(ctx context.Context, s *session, args []string) error {
-			if s.agent != "" {
-				return errOnlyUsers
-			}
-			if s.project == nil {
-				return memory.ErrNoProject
-			}
-			s.catchUp(ctx)
-			r, err := s.Team.Of(ctx, s.project.ID)
-			if err != nil {
-				return err
-			}
-			all, err := s.TeamKeys.Waiting(ctx, r)
-			if err != nil {
-				return err
-			}
-			for _, w := range all {
-				if len(args) == 0 {
-					fmt.Printf("%s would like to. If their memrc says %s, it's them: memrc secret allow %s\n", w.Name, w.Print, w.Print)
-				} else if sameCode(w.Print, args[0]) || w.Member == args[0] {
-					if err := s.TeamKeys.Approve(ctx, r, w.Member); err != nil {
-						return err
-					}
-					return s.say("let in", w.Name)
-				}
-			}
-			if len(args) > 0 {
-				// Anyone can call themselves anything, so a name lets nobody in.
-				for _, w := range all {
-					if strings.EqualFold(w.Name, args[0]) {
-						return fmt.Errorf("say the code their memrc shows, not the name: memrc secret allow %s", w.Print)
-					}
-				}
-				return fmt.Errorf("%s: %w", args[0], secret.ErrNotFound)
-			}
-			if len(all) == 0 {
-				fmt.Println("Nobody's waiting.")
-			}
-			return nil
-		}),
-	}
-}
-
-// sameCode compares what someone typed with a colleague's code, however they
-// typed it.
-func sameCode(code, typed string) bool {
-	bare := func(s string) string {
-		return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(s))
-	}
-	return code != "" && bare(code) == bare(typed)
 }

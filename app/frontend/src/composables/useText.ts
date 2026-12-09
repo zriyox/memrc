@@ -60,7 +60,7 @@ const codes: Record<string, Key> = {
   later: 'errLater', duplicate: 'errDuplicate', pinFull: 'errPinFull', looksSecret: 'errLooksSecret', unreadable: 'errUnreadable',
   missing: 'errMissing', taken: 'errTaken', exposed: 'errExposed', noKey: 'errNoKey', loose: 'errLoose', tampered: 'errTampered', offline: 'errOffline', notClaude: 'errNotClaude', untrusted: 'errUntrusted',
   address: 'errAddress', teamOffline: 'errTeamOffline', notSame: 'errNotSame', alreadyIn: 'errAlreadyIn', repoTaken: 'errRepoTaken', elsewhere: 'errElsewhere', noRemote: 'errNoRemote', noTeam: 'errNoTeam', personal: 'errPersonal', noHistory: 'errNoHistory',
-  shallow: 'errShallow', askFirst: 'errAskFirst', whichEnv: 'errWhichEnv', teamPassword: 'errTeamPassword', removed: 'errRemoved', slowDown: 'errSlowDown', notAdmin: 'errNotAdmin', outside: 'errOutside',
+  shallow: 'errShallow', keysNotYet: 'errKeysNotYet', whichEnv: 'errWhichEnv', teamPassword: 'errTeamPassword', removed: 'errRemoved', slowDown: 'errSlowDown', notAdmin: 'errNotAdmin', outside: 'errOutside',
 }
 
 // codeOf gets Go's error code out of whatever was thrown.

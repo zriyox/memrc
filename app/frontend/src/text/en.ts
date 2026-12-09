@@ -279,7 +279,7 @@ export const en: Record<keyof typeof zh, string> = {
   errPersonal: "This one's about you, so it wasn't shared",
   errNoHistory: "There's no git history here",
   errShallow: 'Only the latest commits are here. Fetch the rest first',
-  errAskFirst: "A colleague has to say yes first. They've been asked",
+  errKeysNotYet: "They open for you as soon as a colleague's memrc is on. Try again in a minute",
   errWhichEnv: 'Say which environment first',
   errTeamPassword: "That's not the team's password",
   errRemoved: "You're not in this team any more",

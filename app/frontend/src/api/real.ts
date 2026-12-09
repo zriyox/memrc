@@ -82,7 +82,6 @@ export const real: Api = {
   peekTeamKey: go('PeekTeamKey'),
   replaceTeamKey: go('ReplaceTeamKey'),
   removeTeamKey: go('RemoveTeamKey'),
-  allowMember: go('AllowMember'),
   readPaste: go('ReadPaste'),
   reach: go('Reach'),
 }

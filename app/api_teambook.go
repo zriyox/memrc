@@ -15,14 +15,13 @@ import (
 // shelf is what a team shares about one project. One without a name is for all
 // of them.
 type shelf struct {
-	Project  string    `json:"project"`
-	Name     string    `json:"name"`
-	Team     string    `json:"team"`
-	Docs     []leaf    `json:"docs"`
-	Maps     []leaf    `json:"maps"`
-	Memories []leaf    `json:"memories"`
-	Keys     []leaf    `json:"keys"`
-	Waiting  []askView `json:"waiting"`
+	Project  string `json:"project"`
+	Name     string `json:"name"`
+	Team     string `json:"team"`
+	Docs     []leaf `json:"docs"`
+	Maps     []leaf `json:"maps"`
+	Memories []leaf `json:"memories"`
+	Keys     []leaf `json:"keys"`
 }
 
 // leaf is a line in the contents.
@@ -34,13 +33,6 @@ type leaf struct {
 	By    string `json:"by"`    // who wrote it, their ID in the team
 	// Pending is a memory shared here that the team's server doesn't have yet.
 	Pending bool `json:"pending"`
-}
-
-// askView is a colleague who'd like to use a project's keys.
-type askView struct {
-	Member string `json:"member"`
-	Name   string `json:"name"`
-	Print  string `json:"print"`
 }
 
 // docView is a document.
@@ -107,7 +99,7 @@ func (a *API) Shelves() ([]shelf, error) {
 }
 
 func emptyShelf(project, name, teamID string) shelf {
-	return shelf{project, name, teamID, []leaf{}, []leaf{}, []leaf{}, []leaf{}, []askView{}}
+	return shelf{project, name, teamID, []leaf{}, []leaf{}, []leaf{}, []leaf{}}
 }
 
 func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Memory, shared map[string]team.Shared) (shelf, error) {
@@ -141,11 +133,7 @@ func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Mem
 	for _, k := range keys {
 		s.Keys = append(s.Keys, leaf{ID: k.ID, Title: k.Name, Kind: k.Group, By: k.Author})
 	}
-	waiting, err := app.TeamKeys.Waiting(ctx, r)
-	for _, w := range waiting {
-		s.Waiting = append(s.Waiting, askView{w.Member, w.Name, w.Print})
-	}
-	return s, err
+	return s, nil
 }
 
 func wideShelf(t team.Team, all []memory.Memory, shared map[string]team.Shared) shelf {

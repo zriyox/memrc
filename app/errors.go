@@ -72,7 +72,7 @@ var codes = []struct {
 	{secret.ErrNoEnv, "whichEnv"},
 	{gitinfo.ErrNone, "noHistory"},
 	{gitinfo.ErrShallow, "shallow"},
-	{secret.ErrAsk, "askFirst"},
+	{secret.ErrNotYet, "keysNotYet"},
 	{secret.ErrWhichEnv, "whichEnv"},
 }
 

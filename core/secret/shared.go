@@ -34,8 +34,8 @@ const (
 )
 
 var (
-	// ErrAsk means a colleague has to let us in first.
-	ErrAsk = errors.New("a colleague has to let you use this project's keys first; they've been asked")
+	// ErrNotYet means no colleague who has the keys has been on since we came.
+	ErrNotYet = errors.New("this project's keys open for you as soon as a colleague's memrc is on; nobody has to say yes. Try again in a minute")
 	// ErrWhichEnv means it has to be said which environment is meant.
 	ErrWhichEnv = errors.New("say which environment it's for with --env")
 	// ErrNoEnv means the key has nothing for that environment.
@@ -71,7 +71,7 @@ type content map[string][]field
 type Shared struct {
 	ID, Name, Group string
 	Envs            []SharedEnv
-	Locked          bool // we haven't been let in yet
+	Locked          bool // no colleague has given us what opens it yet
 	Who             string
 	Author          string // their ID in the team
 	At              int64
@@ -272,7 +272,7 @@ func (k *TeamKeys) save(ctx context.Context, projectID, name, group, env string,
 		return err
 	}
 	if x.Locked {
-		return k.knock(ctx, r)
+		return k.arrive(ctx, r)
 	}
 	if x.inside == nil {
 		x.inside = content{}

@@ -78,12 +78,20 @@ func (a *App) CatchUp(ctx context.Context, p *project.Project) error {
 	ctx, cancel := context.WithTimeout(ctx, teamLimit)
 	defer cancel()
 	_, syncErr := a.Team.Sync(ctx)
-	if p != nil && syncErr == nil {
+	if syncErr != nil {
+		return errors.Join(err, syncErr)
+	}
+	if p != nil {
 		if r, e := a.Team.Of(ctx, p.ID); e == nil {
-			err = errors.Join(err, a.TeamKeys.Knock(ctx, r))
+			err = errors.Join(err, a.TeamKeys.Arrive(ctx, r))
 		}
 	}
-	return errors.Join(err, syncErr)
+	// Whoever came since gets the keys from us, if we have them.
+	repos, e := a.Team.Repos(ctx)
+	for _, r := range repos {
+		e = errors.Join(e, a.TeamKeys.Welcome(ctx, r, nil))
+	}
+	return errors.Join(err, e)
 }
 
 // teamKeyNames says what keys a project's team shares, and for what. Trouble
@@ -101,14 +109,15 @@ func (a *App) teamKeyNames(ctx context.Context, p *project.Project) []string {
 		}
 		s := x.Name + " (the team's; --env " + strings.Join(envs, " or ") + ")"
 		if x.Locked {
-			s = x.Name + " (the team's; a colleague has to let the user in first)"
+			s = x.Name + " (the team's; opens once a colleague's memrc is on)"
 		}
 		out = append(out, s)
 	}
 	return out
 }
 
-// Guard locks the team's keys anew after someone has left.
+// Guard locks the team's keys anew after someone has left, and gives them to
+// whoever came.
 func (a *App) Guard(ctx context.Context) error {
 	all, err := a.Team.Repos(ctx)
 	if err != nil {
@@ -124,6 +133,9 @@ func (a *App) Guard(ctx context.Context) error {
 			members[r.TeamID] = m
 		}
 		if err := a.TeamKeys.ShutOut(ctx, r, members[r.TeamID]); err != nil {
+			return err
+		}
+		if err := a.TeamKeys.Welcome(ctx, r, members[r.TeamID]); err != nil {
 			return err
 		}
 	}

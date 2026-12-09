@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -206,32 +205,18 @@ func TestTeamKeysOnTheCommandLine(t *testing.T) {
 	}
 	o.ann.ok("secret", "share", "SMS", "--env", "test")
 	o.ann.ok("secret", "share", "SMS", "--env", "prod")
-	if out := o.bob.begins("s1"); !strings.Contains(out, "SMS (the team's; a colleague has to let the user in first)") {
+	if out := o.bob.begins("s1"); !strings.Contains(out, "SMS (the team's; opens once a colleague's memrc is on)") {
 		t.Errorf("%s", out)
 	}
 	use := []string{"secret", "run", "SMS", "--note", "sending a test", "--", "sh", "-c", "echo got $SMS_KEY"}
-	if out, code := o.bob.run(use...); code == 0 || !strings.Contains(out, "let you use") {
+	if out, code := o.bob.run(use...); code == 0 || !strings.Contains(out, "nobody has to say yes") {
 		t.Errorf("%d %s", code, out)
 	}
-	if out, code := o.ann.as("claude", "secret", "allow", "Bob"); code == 0 {
-		t.Errorf("an agent let someone in: %s", out)
+	// Ann's memrc gives them to him as soon as it's on. An agent doesn't wait
+	// long for the team, so what doesn't fit is done the next time.
+	for i := 0; i < 5 && !strings.Contains(o.bob.begins(fmt.Sprint("s1-", i)), "SMS (the team's; --env"); i++ {
+		o.ann.begins(fmt.Sprint("a", i))
 	}
-	waiting := o.ann.ok("secret", "allow")
-	said := regexp.MustCompile(`says ([A-Z2-7]{4}-[A-Z2-7]{4}),`).FindStringSubmatch(waiting)
-	if !strings.Contains(waiting, "Bob would like to") || said == nil || !strings.Contains(waiting, "memrc secret allow "+said[1]) {
-		t.Fatalf("%s", waiting)
-	}
-	// Anyone can call themselves Bob, so a name lets nobody in.
-	if out, code := o.ann.run("secret", "allow", "Bob"); code == 0 || !strings.Contains(out, said[1]) {
-		t.Fatalf("let in by name: %d %s", code, out)
-	}
-	if out, code := o.bob.run(use...); code == 0 || !strings.Contains(out, "let you use") {
-		t.Fatalf("bob is in: %d %s", code, out)
-	}
-	if out, code := o.ann.run("secret", "allow", "AAAA-AAAA"); code == 0 {
-		t.Fatalf("a code nobody has: %s", out)
-	}
-	o.ann.ok("secret", "allow", strings.ToLower(strings.ReplaceAll(said[1], "-", " ")))
 	if out := o.bob.begins("s2"); !strings.Contains(out, "SMS (the team's; --env test or prod)") || strings.Contains(out, value) {
 		t.Errorf("%s", out)
 	}

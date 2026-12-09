@@ -72,7 +72,7 @@ const did = (u: TeamUse) => [{ used: t('didUse'), seen: t('didSee'), replaced: t
     <FaceName :name="k.who" /><span>{{ k.who }} · {{ when(k.at) }}</span><span class="sp" />
     <button v-if="!k.locked" class="btn" type="button" @click="remove">{{ t('remove') }}</button>
   </div>
-  <p v-if="k.locked" class="alert" role="note">{{ t('lockedKey') }}<template v-if="k.print"> {{ t('yourPrint', { print: k.print }) }}</template></p>
+  <p v-if="k.locked" class="alert" role="note">{{ t('lockedKey') }}</p>
   <div class="sheet plain">
     <div v-if="k.envs.length" class="tabs" role="tablist">
       <button v-for="e in k.envs" :key="e.name" class="chip" type="button" role="tab" :aria-selected="e.name === now?.name" @click="env = e.name">{{ envName(e.name) }}</button>
