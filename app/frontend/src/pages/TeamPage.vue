@@ -42,7 +42,7 @@ const shelves = useLoad(() => api.shelves())
 // people should know there is such a place.
 const all = computed(() => {
   const got = shelves.data.value ?? []
-  const whole: Shelf = got.find((s) => !s.project) ?? { project: '', name: '', team: teams.data.value?.[0]?.id ?? '', docs: [], maps: [], memories: [], keys: [], waiting: [] }
+  const whole: Shelf = got.find((s) => !s.project) ?? { project: '', name: '', team: teams.data.value?.[0]?.id ?? '', docs: [], maps: [], memories: [], keys: [] }
   return (got.length || teams.data.value?.length ? [whole, ...got.filter((s) => s.project)] : got).map(of)
 })
 const online = computed(() => (teams.data.value ?? []).flatMap((x) => x.members).filter((m) => m.online).length)
@@ -266,7 +266,7 @@ const teamOf = (id: string): Team | undefined => teams.data.value?.find((x) => x
       <TeamDocView v-if="shown.sort === 'doc'" :doc="shown.doc" @edit="editing = $event" @gone="gone" />
       <TeamNoteView v-else-if="shown.sort === 'note'" :note="shown.note" @changed="refresh" @gone="gone" />
       <TeamKeyView v-else-if="shown.sort === 'key'" :k="shown.key" :project="shown.project" @changed="refresh" @gone="gone" />
-      <TeamBind v-else :teams="teams.data.value" :shelves="all" @changed="refresh" @left="left" />
+      <TeamBind v-else :teams="teams.data.value" @changed="refresh" @left="left" />
     </template>
   </BookLayout>
   <TeamDocEdit v-if="editing" :key="editing.id" :doc="editing" @close="editing = null" @saved="edited" />

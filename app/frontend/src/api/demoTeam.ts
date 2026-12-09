@@ -47,12 +47,11 @@ const idOf = (who: string) => teams[0]?.members.find((m) => m.name === who)?.id 
 const pending = new Set(['n6'])
 const param = (name: string, plain = '') => ({ name, secret: !plain, plain, shared: [] as string[], canRevert: false })
 const keys: (TeamKey & { project: string })[] = [
-  { project: 'web-shop', id: 'k1', name: pick('Text messages', '短信接口'), kind: 'api', who: wang, at: now - 3 * day, locked: false, print: '', envs: [{ name: 'dev', params: [param('SMS_URL', 'https://sms.example.com'), param('SMS_KEY')] }, { name: 'prod', params: [param('SMS_URL', 'https://sms.example.com'), param('SMS_KEY')] }], uses: [
+  { project: 'web-shop', id: 'k1', name: pick('Text messages', '短信接口'), kind: 'api', who: wang, at: now - 3 * day, locked: false, envs: [{ name: 'dev', params: [param('SMS_URL', 'https://sms.example.com'), param('SMS_KEY')] }, { name: 'prod', params: [param('SMS_URL', 'https://sms.example.com'), param('SMS_KEY')] }], uses: [
     { at: now - day * 0.1, who: wang, agent: 'claude', what: 'used', env: 'dev', note: pick('Sent a test', '发条测试短信') }, { at: now - day, who: li, agent: 'you', what: 'seen', env: 'prod', note: '' }, { at: now - 3 * day, who: wang, agent: 'you', what: 'shared', env: 'dev', note: '' }] },
-  { project: 'web-shop', id: 'k2', name: pick('Test server', '测试服务器'), kind: 'ssh', who: li, at: now - 5 * day, locked: false, print: '', envs: [{ name: 'test', params: [param('SSH_HOST', '192.0.2.10'), param('SSH_PORT', '2222'), param('SSH_USER', 'deploy'), param('SSH_JUMP', 'jump.example.com'), param('SSH_PASSWORD')] }], uses: [] },
-  { project: 'billing', id: 'k3', name: pick('Payments', '支付'), kind: 'api', who: li, at: now - 5 * day, locked: true, print: 'K7QX-2M4P', envs: [{ name: 'prod', params: [] }], uses: [] },
+  { project: 'web-shop', id: 'k2', name: pick('Test server', '测试服务器'), kind: 'ssh', who: li, at: now - 5 * day, locked: false, envs: [{ name: 'test', params: [param('SSH_HOST', '192.0.2.10'), param('SSH_PORT', '2222'), param('SSH_USER', 'deploy'), param('SSH_JUMP', 'jump.example.com'), param('SSH_PASSWORD')] }], uses: [] },
+  { project: 'billing', id: 'k3', name: pick('Payments', '支付'), kind: 'api', who: li, at: now - 5 * day, locked: true, envs: [{ name: 'prod', params: [] }], uses: [] },
 ]
-let waiting = [{ member: 'm3', name: li, print: 'R3TY-88AB' }]
 const choices: Choice[] = [
   { project: 'web-shop', name: 'web-shop', repo: 'acme/web-shop', known: true, why: '' },
   { project: 'billing', name: 'billing', repo: 'acme/billing', known: true, why: '' },
@@ -133,7 +132,6 @@ export const demoTeam = {
       maps: docs.filter((d) => d.project === project && d.map).map((d) => ({ id: d.id, title: d.title, kind: '', stale: d.stale, by: idOf(d.who) })),
       memories: notes.filter((n) => n.projectId === project && n.state === 'live').map((n) => ({ id: n.id, title: n.title, kind: '', stale: n.stale, by: idOf(n.who), pending: pending.has(n.id) })),
       keys: project ? keys.filter((k) => k.project === project).map((k) => ({ id: k.id, title: k.name, kind: k.kind, stale: '', by: idOf(k.who) })) : [],
-      waiting: project === 'web-shop' ? waiting : [],
     })
     const all = teams.flatMap((x) => x.repos.map((r) => of(r.project)))
     return copy(all.length ? [...all, of('')] : [])
@@ -166,7 +164,7 @@ export const demoTeam = {
     const made = params.map((p) => ({ ...param(p.name, p.secret ? '' : p.value) }))
     const k = keys.find((x) => x.project === project && x.name === name)
     if (k) k.envs = [...k.envs.filter((e) => e.name !== env), { name: env, params: made }]
-    else keys.push({ project, id: `k${keys.length + 10}`, name, kind, who: pick('Chen', '小陈'), at: now, locked: false, print: '', envs: [{ name: env, params: made }], uses: [] })
+    else keys.push({ project, id: `k${keys.length + 10}`, name, kind, who: pick('Chen', '小陈'), at: now, locked: false, envs: [{ name: env, params: made }], uses: [] })
   },
   giveKey: async () => {},
   peekTeamKey: async (_project, id, env) => {
@@ -175,7 +173,6 @@ export const demoTeam = {
   },
   replaceTeamKey: async (_project, id, env) => void need(keys.find((k) => k.id === id)).uses.unshift({ at: Date.now(), who: pick('Chen', '小陈'), agent: 'you', what: 'replaced', env, note: '' }),
   removeTeamKey: async (_project, id) => void keys.splice(keys.findIndex((k) => k.id === id), 1),
-  allowMember: async (_project, member) => void (waiting = waiting.filter((x) => x.member !== member)),
   reach: async () => 'yes' as const,
   // Go does this properly.
   readPaste: async (words) => {

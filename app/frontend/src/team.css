@@ -33,7 +33,6 @@
 .line .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line small { display: block; font: 12.5px/1.5 var(--sans); color: var(--mid); }
 .line small.bad { color: var(--bad); }
-.line.ask { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 
 .join { grid-column: 1 / -1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 620px); justify-content: center; padding: 56px 48px 36px; }
 .join .stage { display: grid; align-items: center; min-height: 0; }

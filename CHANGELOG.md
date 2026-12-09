@@ -2,6 +2,14 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.5
+
+- Everyone in the team can use the keys it shares. Nobody has to say yes any more: a colleague who joins gets them a few seconds after anyone who has them has memrc on. Someone taken out of the team gets nothing new, as before. The values still never reach the server.
+
+### 中文
+
+- 团队共享的密钥，团队里每个人都能用，不用再等谁同意：新同事加入后，只要有一位已经能用的同事开着 memrc，几秒内就能用。被移出团队的人照旧拿不到新的。密钥值照旧不经过服务器。
+
 ## 0.2.4
 
 - Memories with paths in them reach the team. Before, a path like /Users/Ann/… or C:\Users\Ann\… kept a memory from being shared at all. Now a file in a repository the team shares goes out as ${repo:owner/name}/path, with forward slashes, and each colleague reads it in their own folder, Mac or Windows. Other paths go out from home on (~/…), so nobody's user name goes along. What you shared before is checked once and sent again if it had folders in it.

@@ -8,7 +8,6 @@ import (
 	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base32"
 	"errors"
 )
 
@@ -35,13 +34,6 @@ func (i Identity) Secret() []byte { return i.private.Bytes() }
 
 // Public is the part everyone may know.
 func (i Identity) Public() []byte { return i.private.PublicKey().Bytes() }
-
-// Print is a short way to compare public keys, over the phone if need be.
-func Print(public []byte) string {
-	sum := sha256.Sum256(append([]byte("memrc identity\n"), public...))
-	s := base32.StdEncoding.EncodeToString(sum[:5])
-	return s[:4] + "-" + s[4:]
-}
 
 // SealTo locks a value for whoever has a public key.
 func SealTo(public, value []byte, bind string) ([]byte, error) {

@@ -199,12 +199,6 @@ export interface Leaf {
   pending?: boolean // shared here, not on the team's server yet
 }
 
-export interface Asking {
-  member: string
-  name: string
-  print: string
-}
-
 export interface Shelf {
   project: string
   name: string
@@ -213,7 +207,6 @@ export interface Shelf {
   maps: Leaf[]
   memories: Leaf[]
   keys: Leaf[]
-  waiting: Asking[]
 }
 
 export interface TeamDoc {
@@ -255,7 +248,6 @@ export interface TeamKey {
   who: string
   at: number
   locked: boolean
-  print: string
   envs: { name: string; params: KeyParam[] }[]
   uses: TeamUse[]
 }
@@ -361,7 +353,6 @@ export interface Api {
   peekTeamKey(project: string, id: string, env: string, param: string): Promise<string>
   replaceTeamKey(project: string, id: string, env: string, param: string, value: string): Promise<void>
   removeTeamKey(project: string, id: string): Promise<void>
-  allowMember(project: string, member: string): Promise<void>
   readPaste(words: string): Promise<Pasted>
   reach(project: string, id: string, env: string): Promise<'yes' | 'no' | 'jump'>
 }

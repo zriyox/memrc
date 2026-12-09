@@ -119,103 +119,93 @@ func (k *TeamKeys) publicOf(ctx context.Context, teamID, member string) ([]byte,
 	return nil, fmt.Errorf("%s: %w", member, ErrNotFound)
 }
 
-// knock asks to be let in, unless we have already.
-func (k *TeamKeys) knock(ctx context.Context, r team.Repo) error {
+// arrive tells the team who we are, so that a colleague's memrc can give us
+// what opens the keys. Nobody has to say yes: everyone in the team may use
+// them, and they come as soon as someone who has them is on.
+func (k *TeamKeys) arrive(ctx context.Context, r team.Repo) error {
 	if _, err := k.team.Introduce(ctx, r.TeamID); err != nil {
 		return err
 	}
-	me, err := k.team.Me(ctx, r.TeamID)
-	if err != nil {
-		return err
-	}
-	all, err := k.team.Items(ctx, r, teamapi.KindAsk)
-	if err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(all, func(it team.Item) bool { return it.Author == me }) {
-		if _, err := k.team.Put(ctx, r, teamapi.Item{Kind: teamapi.KindAsk}, teamapi.Ask{}); err != nil {
-			return err
-		}
-	}
-	return ErrAsk
+	return ErrNotYet
 }
 
-// Knock asks to be let in if there's anything here we can't open.
-func (k *TeamKeys) Knock(ctx context.Context, r team.Repo) error {
+// Arrive tells the team who we are if there's anything here we can't open.
+func (k *TeamKeys) Arrive(ctx context.Context, r team.Repo) error {
 	all, err := k.list(ctx, r)
 	if err != nil || !slices.ContainsFunc(all, func(x Shared) bool { return x.Locked }) {
 		return err
 	}
-	if err := k.knock(ctx, r); err != ErrAsk {
+	if err := k.arrive(ctx, r); err != ErrNotYet {
 		return err
 	}
 	return nil
 }
 
-// Print is how a colleague can tell it's us who's asking.
-func (k *TeamKeys) Print(ctx context.Context, r team.Repo) string {
-	id, err := k.team.Identity(ctx, r.TeamID)
-	if err != nil {
-		return ""
-	}
-	return vault.Print(id.Public())
-}
-
-// Asking is a colleague who'd like to use a repository's keys.
-type Asking struct {
-	ID, Member, Name string
-	Print            string // to make sure it's them
-}
-
-// Waiting lists those we could let in.
-func (k *TeamKeys) Waiting(ctx context.Context, r team.Repo) ([]Asking, error) {
+// Welcome gives everyone in the team what opens a repository's keys, if we
+// have it and they don't yet. members are those still in the team; nil means
+// ask the server, which only happens if there's someone to give to.
+func (k *TeamKeys) Welcome(ctx context.Context, r team.Repo, members []team.Member) error {
 	rings, err := k.rings(ctx, r)
 	if err != nil || len(rings) == 0 {
-		return nil, err
+		return err
 	}
-	all, err := k.team.Items(ctx, r, teamapi.KindAsk)
-	if err != nil {
-		return nil, err
-	}
-	who, err := k.team.Names(ctx, r.TeamID)
-	if err != nil {
-		return nil, err
-	}
-	me, err := k.team.Me(ctx, r.TeamID)
-	if err != nil {
-		return nil, err
-	}
-	var out []Asking
-	for _, it := range all {
-		public, err := k.publicOf(ctx, r.TeamID, it.Author)
-		if err == nil && it.Author != me {
-			out = append(out, Asking{it.ID, it.Author, who[it.Author], vault.Print(public)})
-		}
-	}
-	return out, nil
-}
-
-// Approve lets a colleague use every key in a repository that we can.
-func (k *TeamKeys) Approve(ctx context.Context, r team.Repo, member string) error {
-	rings, err := k.rings(ctx, r)
+	grants, err := k.grants(ctx, r)
 	if err != nil {
 		return err
 	}
-	if len(rings) == 0 {
-		return ErrAsk
+	type given struct {
+		member string
+		epoch  int64
 	}
-	for id, ring := range rings {
-		if err := k.give(ctx, r, member, id, ring); err != nil {
+	has := map[given]bool{}
+	for _, g := range grants {
+		has[given{g.Member, g.Epoch}] = true
+	}
+	people, err := k.team.Wide(ctx, r.TeamID, teamapi.KindPerson)
+	if err != nil {
+		return err
+	}
+	var short []string // who's missing a ring
+	for _, it := range people {
+		for epoch := range rings {
+			if it.ID == it.Author && !has[given{it.ID, epoch}] {
+				short = append(short, it.ID)
+				break
+			}
+		}
+	}
+	if len(short) > 0 && members == nil {
+		if err := k.team.Ask(ctx, r.TeamID, "GET", "/v1/members", nil, &members); err != nil {
 			return err
 		}
 	}
-	all, err := k.team.Items(ctx, r, teamapi.KindAsk)
+	for _, m := range short {
+		// Someone who left doesn't get what's new.
+		if !slices.ContainsFunc(members, func(x team.Member) bool { return x.ID == m }) {
+			continue
+		}
+		for epoch, ring := range rings {
+			if !has[given{m, epoch}] {
+				if err := k.give(ctx, r, m, epoch, ring); err != nil {
+					return err
+				}
+				has[given{m, epoch}] = true
+			}
+		}
+	}
+	// An older memrc asked to be let in. It is now.
+	asks, err := k.team.Items(ctx, r, teamapi.KindAsk)
 	if err != nil {
 		return err
 	}
-	for _, it := range all {
-		if it.Author == member {
-			if _, err := k.team.Put(ctx, r, teamapi.Item{ID: it.ID, Kind: teamapi.KindAsk, Rev: it.Rev, Gone: true}, teamapi.Ask{}); err != nil {
+	for _, it := range asks {
+		in := true
+		for epoch := range rings {
+			in = in && has[given{it.Author, epoch}]
+		}
+		if in {
+			_, err := k.team.Put(ctx, r, teamapi.Item{ID: it.ID, Kind: teamapi.KindAsk, Rev: it.Rev, Gone: true}, teamapi.Ask{})
+			if err != nil && !teamapi.Is(err, "changed") {
 				return err
 			}
 		}

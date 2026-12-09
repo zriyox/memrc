@@ -25,7 +25,7 @@ import (
 func secretCmd() *cobra.Command {
 	c := &cobra.Command{Use: "secret", Short: "Keep and use keys"}
 	c.AddCommand(secretSaveCmd(), secretRunCmd(), secretListCmd(), secretTraceCmd(), secretReplaceCmd(), secretRevertCmd(),
-		secretRenameCmd(), secretDeleteCmd(), secretScanCmd(), secretCheckCmd(), secretShareCmd(), secretAllowCmd())
+		secretRenameCmd(), secretDeleteCmd(), secretScanCmd(), secretCheckCmd(), secretShareCmd())
 	return c
 }
 

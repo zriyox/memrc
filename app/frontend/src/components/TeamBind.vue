@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, shallowRef } from 'vue'
 import { api } from '../api'
-import type { Member, Shelf, Team } from '../api/types'
+import type { Member, Team } from '../api/types'
 import { when } from '../composables/useTeam'
 import { explain, t } from '../composables/useText'
 import { ask, attempt, say } from '../composables/useUi'
@@ -12,7 +12,7 @@ import JoinTeam from './JoinTeam.vue'
 import SecretInput from './SecretInput.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 
-defineProps<{ teams: Team[]; shelves: Shelf[] }>()
+defineProps<{ teams: Team[] }>()
 const emit = defineEmits<{ changed: []; left: [] }>()
 const adding = shallowRef<Team | null>(null)
 const naming = shallowRef<{ team: Team; who: Member } | null>(null)
@@ -87,12 +87,6 @@ async function addOrg(x: Team): Promise<void> {
       <button v-if="x.trouble === 'teamPassword'" class="btn" type="button" @click="((password = ''), (unlocking = x))">{{ t('typePassword') }}</button>
       <button class="btn" type="button" @click="leave(x)">{{ t('leave') }}</button>
     </div>
-    <template v-for="s in shelves.filter((y) => y.team === x.id)" :key="s.project">
-      <div v-for="w in s.waiting" :key="w.member" class="line ask">
-        <FaceName :name="w.name" /><span class="grow">{{ t('wantsKeys', { name: w.name, project: s.name }) }}<small>{{ t('wantsKeysText', { print: w.print }) }}</small></span>
-        <button class="btn main" type="button" @click="act(() => api.allowMember(s.project, w.member), t('allowed', { name: w.name }))">{{ t('allow') }}</button>
-      </div>
-    </template>
     <h3>{{ t('sharedRepos') }}</h3>
     <div class="line top"><span class="grow dim">{{ t('sharedReposText') }}</span><button class="btn" type="button" @click="adding = x">{{ t('plusRepo') }}</button></div>
     <div v-for="o in x.orgs" :key="o" class="line">
