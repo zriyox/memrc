@@ -169,13 +169,19 @@ func (s *Service) item(ctx context.Context, x shared) (memory.Memory, teamapi.It
 	if err != nil {
 		return m, it, err
 	}
+	where, err := pathsHere(ctx, s.db.Read())
+	if err != nil {
+		return m, it, err
+	}
 	it.Gone = m.State == memory.Archived
-	it.Data, err = encode(m, mark)
+	it.Data, err = encode(m, mark, where)
 	return m, it, err
 }
 
-func encode(m memory.Memory, mark string) (json.RawMessage, error) {
-	out := teamapi.Memory{Title: homeless(m.Title), Summary: homeless(m.Summary), Body: homeless(m.Body), Quote: homeless(m.Quote), Kind: m.Kind, Agent: m.Agent}
+// encode is what the team gets. A title is short, so only the user's name goes
+// out of it; the rest says which repository a file is in.
+func encode(m memory.Memory, mark string, where paths) (json.RawMessage, error) {
+	out := teamapi.Memory{Title: homeless(m.Title), Summary: where.out(m.Summary), Body: where.out(m.Body), Quote: where.out(m.Quote), Kind: m.Kind, Agent: m.Agent}
 	if mark != "" {
 		if err := json.Unmarshal([]byte(mark), &out.Mark); err != nil {
 			return nil, err
@@ -333,9 +339,14 @@ func takeOne(ctx context.Context, tx *sql.Tx, t Team, it teamapi.Item, project, 
 	} else if !errors.Is(err, memory.ErrNotFound) {
 		return err
 	}
+	// Files are in this computer's folders.
+	where, err := pathsHere(ctx, tx)
+	if err != nil {
+		return err
+	}
 	id, err := memory.Receive(ctx, tx, memory.Received{
-		ID: x.memoryID, ProjectID: project, Title: said.Title, Summary: said.Summary,
-		Body: said.Body, Quote: said.Quote, Kind: kindOf(said.Kind), Agent: said.Agent, Gone: it.Gone, Who: who,
+		ID: x.memoryID, ProjectID: project, Title: said.Title, Summary: where.in(said.Summary),
+		Body: where.in(said.Body), Quote: where.in(said.Quote), Kind: kindOf(said.Kind), Agent: said.Agent, Gone: it.Gone, Who: who,
 	})
 	if err != nil || id == "" {
 		return err
@@ -386,7 +397,11 @@ func keepMine(ctx context.Context, tx *sql.Tx, x shared, theirs teamapi.Item) er
 	if err != nil {
 		return err
 	}
-	data, err := encode(m, mark)
+	where, err := pathsHere(ctx, tx)
+	if err != nil {
+		return err
+	}
+	data, err := encode(m, mark, where)
 	if err != nil {
 		return err
 	}

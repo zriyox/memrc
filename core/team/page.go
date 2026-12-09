@@ -36,7 +36,7 @@ func (p *Page) Check(ctx context.Context, root string) error {
 }
 
 func (p *Page) mayShare() error {
-	p.Title, p.Body = homeless(text.OneLine(p.Title)), homeless(strings.TrimSpace(p.Body))
+	p.Title, p.Body = homeless(text.OneLine(p.Title)), strings.TrimSpace(p.Body)
 	all := p.Title + "\n" + p.Body
 	switch {
 	case p.Title == "" || p.Body == "" || utf8.RuneCountInString(p.Title) > maxTitle:
@@ -61,6 +61,11 @@ func (s *Service) Write(ctx context.Context, r Repo, p Page, root string) error 
 		}
 		out.Mark = mark
 	}
+	where, err := pathsHere(ctx, s.db.Read())
+	if err != nil {
+		return err
+	}
+	out.Body = where.out(out.Body)
 	all, err := s.Docs(ctx, r)
 	if err != nil {
 		return err

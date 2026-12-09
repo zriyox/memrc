@@ -29,6 +29,10 @@ func (s *Service) Docs(ctx context.Context, r Repo) ([]Doc, error) {
 	if err != nil {
 		return nil, err
 	}
+	where, err := pathsHere(ctx, s.db.Read())
+	if err != nil {
+		return nil, err
+	}
 	var out []Doc
 	for _, kind := range []string{teamapi.KindDoc, teamapi.KindMap} {
 		all, err := s.Items(ctx, r, kind)
@@ -38,7 +42,7 @@ func (s *Service) Docs(ctx context.Context, r Repo) ([]Doc, error) {
 		for _, it := range all {
 			var d teamapi.Doc
 			if json.Unmarshal(it.Data, &d) == nil {
-				out = append(out, Doc{it.ID, d.Title, d.Folder, d.Body, kind == teamapi.KindMap, r, who[it.Author], it.Author, it.At, it.Rev, d.Mark})
+				out = append(out, Doc{it.ID, d.Title, d.Folder, where.in(d.Body), kind == teamapi.KindMap, r, who[it.Author], it.Author, it.At, it.Rev, d.Mark})
 			}
 		}
 	}
@@ -77,7 +81,11 @@ func (s *Service) SaveDoc(ctx context.Context, d Doc, root, agent string) (Doc, 
 		}
 		d.Mark = mark
 	}
-	it, err := s.Put(ctx, d.Repo, teamapi.Item{ID: d.ID, Kind: kind, Rev: d.Rev}, teamapi.Doc{Title: homeless(d.Title), Folder: d.Folder, Body: homeless(d.Body), Agent: agent, Mark: d.Mark})
+	where, err := pathsHere(ctx, s.db.Read())
+	if err != nil {
+		return d, err
+	}
+	it, err := s.Put(ctx, d.Repo, teamapi.Item{ID: d.ID, Kind: kind, Rev: d.Rev}, teamapi.Doc{Title: homeless(d.Title), Folder: d.Folder, Body: where.out(d.Body), Agent: agent, Mark: d.Mark})
 	if err != nil {
 		return d, err
 	}
