@@ -4,12 +4,12 @@ Every version says what's new in English and in Chinese. The app shows its users
 
 ## 0.2.4
 
-- Memories with paths in them reach the team. Before, a path like /Users/ann/… or C:\Users\ann\… kept a memory from being shared at all. Now a file in a repository the team shares goes out as ${repo:owner/name}/path, with forward slashes, and each colleague reads it in their own folder, Mac or Windows. Other paths go out from home on (~/…), so nobody's user name goes along. What you shared before is checked once and sent again if it had folders in it.
+- Memories with paths in them reach the team. Before, a path like /Users/Ann/… or C:\Users\Ann\… kept a memory from being shared at all. Now a file in a repository the team shares goes out as ${repo:owner/name}/path, with forward slashes, and each colleague reads it in their own folder, Mac or Windows. Other paths go out from home on (~/…), so nobody's user name goes along. What you shared before is checked once and sent again if it had folders in it.
 - Sharing brings the repository in if no session did. A slow line or a fresh computer no longer keeps what the agent shares on that computer.
 - The memories page has what's yours alone. What the team shares, yours or a colleague's, is on the team page, which can show one person's.
 - What's shared but not on the team's server yet says so.
 - Put away is called Hide.
-- A new version pops up as soon as there is one. memrc asks GitHub every hour.
+- A new version pops up as soon as there is one. memrc asks GitHub every hour; a build made from the source doesn't ask by itself.
 
 ### 中文
 
@@ -18,7 +18,7 @@ Every version says what's new in English and in Chinese. The app shows its users
 - 「记忆」页只放你自己的；团队共享的（你的、同事的）都在「团队」页，可以按人看。
 - 分享了但还没发到团队服务器的，会标「待发送」。
 - 「收起」改叫「隐藏」。
-- 有新版就弹窗，每小时去 GitHub 看一次。
+- 有新版就弹窗，每小时去 GitHub 看一次；自己从源码编的版本不会自己去查。
 
 ## 0.2.3
 
