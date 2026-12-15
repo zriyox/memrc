@@ -148,7 +148,7 @@ func recalled(ctx context.Context, app *core.App, in hookInput) []string {
 	if t.Shorter {
 		again = t.recap(ctx, app)
 	}
-	head := fmt.Sprintf("memrc: may bear on what the user just said. Read one before you rely on it: %s show m12", myName())
+	head := fmt.Sprintf("memrc: may bear on what the user just said. Use %s show with a matching ID below before relying on it.", myName())
 	out := []string{head}
 	used := text.Estimate(head)
 	var shown, known, held []string

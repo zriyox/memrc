@@ -151,7 +151,7 @@ func (a *App) News(ctx context.Context, session string, p *project.Project) (str
 	if err != nil || len(all) == 0 {
 		return "", err
 	}
-	out := []string{"memrc: your team just changed this. Read one before you rely on it: show m12"}
+	out := []string{"memrc: your team just changed this. Use memrc show only for a matching ID below."}
 	for i, n := range all {
 		if i == newsLines {
 			out = append(out, fmt.Sprintf("and %d more", len(all)-i))

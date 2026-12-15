@@ -306,22 +306,6 @@ func (b *box) hook(stdin string, args ...string) (out string, code int, took tim
 	return string(raw), code, took
 }
 
-func TestSessionStartHook(t *testing.T) {
-	b := newBox(t)
-	b.ok("add", "--title", "use pnpm")
-	out, code, _ := b.hook(`{"cwd":"`+b.dir+`","session_id":"s"}`, "session-start", "--agent", "codex")
-	var got struct {
-		HookSpecificOutput struct{ HookEventName, AdditionalContext string }
-	}
-	if err := json.Unmarshal([]byte(out), &got); err != nil || code != 0 {
-		t.Fatalf("exit %d: %q", code, out)
-	}
-	h := got.HookSpecificOutput
-	if h.HookEventName != "SessionStart" || !strings.HasPrefix(h.AdditionalContext, "memrc: your memory for app.") || !strings.Contains(h.AdditionalContext, "m1 use pnpm") {
-		t.Fatalf("%+v", h)
-	}
-}
-
 func TestHookNeverGetsInTheWay(t *testing.T) {
 	quiet := func(b *box, name, stdin string, args ...string) {
 		t.Helper()

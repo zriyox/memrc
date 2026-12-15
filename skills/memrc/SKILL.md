@@ -3,33 +3,35 @@ name: memrc
 description: Shared memory and keys. Use before work that may depend on past decisions, conventions, servers or mistakes; when the user corrects you, sets a rule, asks what you remember, or pastes a key. 记住, 以后, 别再, 就用这个, 之前说过, 忘掉, 密钥
 ---
 
-Talk to the user in their own words: "got it", "last time you decided …". Don't mention memrc, commands or numbers like m12 unless they ask.
+Use the user's words. Don't mention memrc, commands or IDs unless asked.
 
 ## Look up
 
-- A title from the list fits? `memrc show m12` before you act.
-- None does? Search once, with every wording it could be under: `memrc recall "install packages pnpm npm 装包 依赖"`. It covers every project. If it says more matched and none fits, look at those too.
-- "I told you before" · 之前说过: look it up, don't guess. "How do you know?" · 你怎么知道的: say when, and quote them. "Forget it" · 忘掉: `memrc archive m12`
+- Matching title or user-supplied ID? Run `memrc show` with that ID. Never guess one.
+- No match or “之前说过”? Search with every wording it could be under, Chinese and English: `memrc recall "装包 依赖 pnpm npm install packages"`. Nothing fits? Search once more with other words before you say it's unknown. Results span projects: verify scope before relying on them.
+- Say what's unknown. If asked how you know, quote the source. A save date isn't an event date.
 
 ## Save
 
-Right away, without asking or announcing it: what they decide ("let's go with that" · 就用这个), how they want things (以后都这样, 别再), and what you found out yourself.
+Save decisions (就用这个), preferences (以后都这样), corrections and verified findings immediately and quietly. Skip progress, proposals, guesses, obvious code details and keys. One fact per call. Don't search first: `memrc add` tells you if a similar one exists.
 
 ```
-memrc add --title "Use pnpm, not npm" --quote "pnpm from now on please" --body - <<'END'
-This project installs packages with pnpm only.
-Why: the lockfile is pnpm's. npm breaks CI.
-When: adding, removing or upgrading packages.
+memrc add --kind project --title "Use pnpm for the web app" \
+  --quote "Use pnpm for the web app because of its lockfile. Keep npm for the CLI." --body - <<'END'
+In this repository, install web app packages with pnpm because of the web app's lockfile.
+This does not apply to the CLI. It still uses npm.
+Also asked as: package manager, dependencies, 装包, 依赖, 包管理器.
 END
 ```
 
-- **Title**: says what to do, in the words someone will search with. Not "About npm".
-- **Body**: what, why and when, under 200 words, for someone who wasn't here. Name it every other way too: Chinese, English, the exact error. About code: full path, function and command, copied exactly, and only what you checked.
-- **Quote**: what they said, word for word.
-- One thing each. A rule: `--kind feedback`. How they like things, in every project: `--kind user --global`
-- If it lists similar ones: same thing, run again with `--update m12`; otherwise with `--new`.
-- One you read is wrong now, or says the code changed? Check, and `--update` it then; useless now, archive it.
-- Don't save: what only matters today, what isn't decided or is a guess, what the code shows, keys.
+- **Title**: subject and decision, at most 80 characters.
+- **Body**: what, why and when, for someone who wasn't here, with verified paths and commands. Keep the user's own terms, scope, negations and exceptions. End with the other words someone would search with: synonyms, Chinese and English, the exact error. At most 3,000 characters; split, don't truncate.
+- **Summary**: optional. `--summary` takes one sentence, only when the title can't carry the scope or exception.
+- Never invent reasons, dates, people or facts. Other words for the same thing are fine.
+- **Quote**: exact user words. Omit for your own findings.
+- **Kind**: `--kind` takes `project` (decisions), `reference` (resources), `feedback` (rules) or `user` (preferences). Stay local unless explicitly universal; only then create with `--global`.
+- It answers "NOT saved yet" with similar ones? Read them. Same fact and scope: `memrc add --update` followed by that ID, required `--title` and all corrected fields, including stale summary, body and quote, without `--global`. Unchanged: stop. Distinct fact: run again with `--new`. Use `--new` only then.
+- One you read is wrong now? Update it the same way. Forget (忘掉)? `memrc archive` with the verified matching ID. Ambiguous target? Ask before changing it.
 
 ## Team
 
