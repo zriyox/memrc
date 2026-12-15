@@ -119,6 +119,28 @@ func TestOldProgramRefusesNewerDatabase(t *testing.T) {
 	}
 }
 
+// A build from a branch had upgraded people's data to 11 before a release knew
+// of it, and the release refused to open it.
+func TestDataAtVersion11Opens(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "memrc.db")
+	d := mustOpen(t, path)
+	insert(t, d, "kept")
+	if err := d.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "PRAGMA user_version = 11")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	again := mustOpen(t, path)
+	if got := count(t, again); got != 1 {
+		t.Fatalf("%d rows, want 1", got)
+	}
+	if _, err := again.Read().ExecContext(ctx, "SELECT merged_into FROM project"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDamagedFileIsReportedAndLeftAlone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "memrc.db")
 	junk := []byte("this is not a database, but it is long enough to look like one could be here")
