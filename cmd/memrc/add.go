@@ -35,9 +35,9 @@ func addCmd() *cobra.Command {
 		}),
 	}
 	f := c.Flags()
-	f.StringVar(&d.Title, "title", "", "what to remember, in one line")
+	f.StringVar(&d.Title, "title", "", fmt.Sprintf("one line, up to %d characters, also required for updates", memory.MaxTitle))
 	f.StringVar(&d.Summary, "summary", "", "one sentence more")
-	f.StringVar(&d.Body, "body", "", `the details; "-" reads them from standard input`)
+	f.StringVar(&d.Body, "body", "", fmt.Sprintf(`up to %d characters; "-" reads from standard input`, memory.MaxBody))
 	f.StringVar(&d.Quote, "quote", "", "what the user said, word for word")
 	f.StringVar(&d.Kind, "kind", "", "feedback, project, reference or user")
 	f.BoolVar(&d.Global, "global", false, "for every project")

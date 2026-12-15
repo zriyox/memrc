@@ -149,19 +149,6 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
-func TestLongBodyFromStandardInput(t *testing.T) {
-	b := newBox(t)
-	body := strings.Repeat("a line with \"quotes\" and $things\n", 500)
-	c := b.cmd("add", "--title", "long", "--body", "-")
-	c.Stdin = strings.NewReader(body)
-	if out, err := c.CombinedOutput(); err != nil {
-		t.Fatal(err, string(out))
-	}
-	if got := b.list()[0].Body; got != strings.TrimSpace(body) {
-		t.Fatalf("got %d characters, want %d", len(got), len(body))
-	}
-}
-
 // together runs the same thing in eight processes at once.
 func together(fn func(worker int)) {
 	var wg sync.WaitGroup

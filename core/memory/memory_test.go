@@ -134,6 +134,49 @@ func TestBadDrafts(t *testing.T) {
 	}
 }
 
+func TestNewBodyLimitPreservesExistingMemories(t *testing.T) {
+	store := setup(t)
+	body := strings.Repeat("砾舟🪨", 1000)
+	saved := add(t, store, Draft{Title: "Orders", Body: body + "\n"}, AddMode{}).Memory
+	if saved.Body != body {
+		t.Fatal("the 3000-character body did not round-trip")
+	}
+	tooLong := Draft{ProjectID: "p1", Title: "New decision", Body: body + "字"}
+	for _, mode := range []AddMode{{ForceNew: true}, {Update: saved.Ref()}} {
+		if _, err := store.Add(ctx, tooLong, mode); err == nil || !strings.Contains(err.Error(), "3000") {
+			t.Errorf("expected a length error, got %v", err)
+		}
+	}
+	if rows, err := store.List(ctx, Filter{}); err != nil || len(rows) != 1 || rows[0] != saved {
+		t.Fatalf("a rejected write changed the database: %v", err)
+	}
+}
+
+func TestLegacyBodySurvivesQueueAndTitleChange(t *testing.T) {
+	inside, outside, dir := sandboxed(t)
+	body := strings.Repeat("旧", 3001)
+	draft := Draft{Global: true, Dir: dir, Title: "Legacy", Body: body}
+	if _, err := inside.Add(ctx, draft, AddMode{}); err == nil {
+		t.Error("queued an oversized new draft")
+	}
+	collect(t, outside)
+	if rows, err := outside.List(ctx, Filter{}); err != nil || len(rows) != 0 {
+		t.Fatalf("unexpected queued write: %v", err)
+	}
+	if err := leave(note{Draft: draft}); err != nil {
+		t.Fatal(err)
+	}
+	collect(t, outside)
+	legacy := get(t, outside, "m1")
+	if legacy.Body != body {
+		t.Fatal("lost a previously queued body")
+	}
+	changed := add(t, outside, Draft{Title: "Corrected"}, AddMode{Update: legacy.Ref()})
+	if changed.Status != Updated || get(t, outside, legacy.Ref()).Body != body {
+		t.Fatal("title-only update lost the legacy body")
+	}
+}
+
 func TestEveryChangeIsLaterThanTheOneBefore(t *testing.T) {
 	s := setup(t)
 	r, err := s.Add(ctx, Draft{Global: true, Title: "x"}, AddMode{})

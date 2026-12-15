@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"sort"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zriyox/memrc/core/event"
 	"github.com/zriyox/memrc/internal/db"
@@ -16,6 +18,8 @@ import (
 // they're the same thing. Word overlap alone is a poor judge, so the bar is low
 // and the agent decides.
 const similarEnough = 0.25
+
+const MaxBody = 3000
 
 // Service saves, finds and changes memories.
 type Service struct {
@@ -29,8 +33,17 @@ func New(d *db.DB) *Service { return &Service{db: d} }
 
 // Add saves a memory, unless it's already there or looks like one that is.
 func (s *Service) Add(ctx context.Context, d Draft, mode AddMode) (AddResult, error) {
+	return s.add(ctx, d, mode, false)
+}
+
+func (s *Service) add(ctx context.Context, d Draft, mode AddMode, alreadyQueued bool) (AddResult, error) {
 	if err := d.tidy(mode.NotSecret); err != nil {
 		return AddResult{}, err
+	}
+	if !alreadyQueued {
+		if size := utf8.RuneCountInString(d.Body); size > MaxBody {
+			return AddResult{}, fmt.Errorf("the body is %d characters; split it into memories of at most %d characters each", size, MaxBody)
+		}
 	}
 	if s.db.ReadOnly() {
 		return s.queue(ctx, d, mode)
