@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -70,7 +71,7 @@ func TestWhatTheUserSaysBringsMemoriesToMind(t *testing.T) {
 func TestRemindingGoesOnAndHasAFuse(t *testing.T) {
 	b := newBox(t)
 	var subjects []string
-	for s := range 8 {
+	for s := range 12 { // enough to say for the fuse to blow, now that some are named by title only
 		var said []string
 		for i := range 20 { // 60 words, as many as a search takes
 			n := s*100 + i
@@ -281,5 +282,21 @@ func TestGeminiIsToldAgainOnceTheConversationWasMadeShorter(t *testing.T) {
 	}
 	if got := b.told("s", "好的继续做下一步吧"); got != "" { // once
 		t.Fatalf("again: %q", got)
+	}
+}
+
+func TestALikelyMemoryIsNamedByTitleOnly(t *testing.T) {
+	box := newBox(t)
+	for i := range 40 {
+		box.ok("add", "--new", "--title", fmt.Sprintf("用户说的第 %d 件事", i), "--body", "用户要的就是这样。")
+	}
+	box.ok("add", "--new", "--title", "混剪配音语速实测", "--body", "批量成片的语音合成，女声每秒念四个字偏慢，男声每秒念五个字刚好。")
+	got := box.told("voice", "批量成片的语音")
+	lines := strings.Split(strings.TrimSpace(got), "\n")
+	if len(lines) != 3 || lines[1] != lessSure || !regexp.MustCompile(`^m\d+ 混剪配音语速实测$`).MatchString(lines[2]) {
+		t.Fatalf("got %q", got)
+	}
+	if again := box.told("voice", "批量成片的语音"); again != "" {
+		t.Fatalf("said it twice: %q", again)
 	}
 }

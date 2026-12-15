@@ -104,7 +104,7 @@ func (s *Service) collect(ctx context.Context, w note) error {
 		}
 		w.Draft.ProjectID = p.ID
 	}
-	r, err := s.Add(ctx, w.Draft, w.Mode)
+	r, err := s.add(ctx, w.Draft, w.Mode, true)
 	if err == nil && w.Draft.Team != "" && r.Memory.ID != "" && s.Share != nil {
 		s.Share(ctx, w.Draft, r.Memory)
 	}

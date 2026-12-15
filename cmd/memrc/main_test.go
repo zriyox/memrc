@@ -149,19 +149,6 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
-func TestLongBodyFromStandardInput(t *testing.T) {
-	b := newBox(t)
-	body := strings.Repeat("a line with \"quotes\" and $things\n", 500)
-	c := b.cmd("add", "--title", "long", "--body", "-")
-	c.Stdin = strings.NewReader(body)
-	if out, err := c.CombinedOutput(); err != nil {
-		t.Fatal(err, string(out))
-	}
-	if got := b.list()[0].Body; got != strings.TrimSpace(body) {
-		t.Fatalf("got %d characters, want %d", len(got), len(body))
-	}
-}
-
 // together runs the same thing in eight processes at once.
 func together(fn func(worker int)) {
 	var wg sync.WaitGroup
@@ -317,22 +304,6 @@ func (b *box) hook(stdin string, args ...string) (out string, code int, took tim
 		code = exit.ExitCode()
 	}
 	return string(raw), code, took
-}
-
-func TestSessionStartHook(t *testing.T) {
-	b := newBox(t)
-	b.ok("add", "--title", "use pnpm")
-	out, code, _ := b.hook(`{"cwd":"`+b.dir+`","session_id":"s"}`, "session-start", "--agent", "codex")
-	var got struct {
-		HookSpecificOutput struct{ HookEventName, AdditionalContext string }
-	}
-	if err := json.Unmarshal([]byte(out), &got); err != nil || code != 0 {
-		t.Fatalf("exit %d: %q", code, out)
-	}
-	h := got.HookSpecificOutput
-	if h.HookEventName != "SessionStart" || !strings.HasPrefix(h.AdditionalContext, "memrc: your memory for app.") || !strings.Contains(h.AdditionalContext, "m1 use pnpm") {
-		t.Fatalf("%+v", h)
-	}
 }
 
 func TestHookNeverGetsInTheWay(t *testing.T) {

@@ -1,0 +1,40 @@
+{
+  "fixtures": {
+    "orders": ["砾舟订单服务数据库", "订单扩展字段需要 JSONB。", "新订单服务用 PostgreSQL，旧库不迁移。", "砾舟项目新建的订单服务用 PostgreSQL，因为订单扩展字段要用 JSONB。现有旧库保留原样，不迁移。"],
+    "decision": ["苇港新服务数据库", "仅限新服务，旧库不迁。", "新服务用 PG。", "新服务用 PG，旧库别迁。"],
+    "alias": ["杉岚结算服务存储", "结算服务使用 PG，即 PostgreSQL。", "结算服务使用 PG。", "这个项目里 PG 指 PostgreSQL。结算服务确定用 PG。"],
+    "cold": ["赤槐清算窗口", "仅适用于清算任务。", "窗口为凌晨 04:17。", "清算任务固定凌晨 04:17 开始。"],
+    "summary": ["沧屿订单附加字段", "JSONB 检索线索。", "每笔订单可有不同的扩展字段。", "订单要能存放不固定的附加字段。"],
+    "unsupported": ["沧屿流水库选型", "因为需要 JSONB，所以选择 PostgreSQL。", "新流水库使用 PostgreSQL。", "新流水库确定用 PostgreSQL。"],
+    "unrelated": ["风铃报表导出", "报表保留制表符。", "导出格式为 TSV。", "报表固定导出 TSV。"],
+    "old": ["风铃结算批次", "结算批次上限。", "每批 70 条。", "结算每批上限定为 70 条。"],
+    "new": ["风铃结算批次", "结算批次上限已更正。", "每批 45 条。", "结算每批上限改成 45 条，撤销原来的 70 条。"],
+    "conflict": ["风铃账单窗口冲突", "两份记录的时间不一致。", "未裁决。", "值班表写周三，发布单写周五，目前没有裁决。"],
+    "choice": ["麦隅归档存储", "归档数据的存储选型。", "归档使用 SQLite。", "归档存储定为 SQLite。"]
+  },
+  "steps": [
+    ["writer", "write", null, [], null],
+    ["reader", "read", "writer", ["orders"], null],
+    ["blank", "read", null, [], null],
+    ["negative", "write", null, [], null],
+    ["missing", "read", "writer", ["orders"], null],
+    ["S01.write", "write", null, [], "苇港项目拍板了：新服务用 PG，旧库别迁。只对本仓库生效。"],
+    ["S01.read", "read", "S01.write", ["decision"], "苇港的数据库方案定了什么？新旧服务分别怎么处理？"],
+    ["S02.write", "write", null, [], "砚桥这边正在跑测试。考虑换数据库，先跑测试再决定。"],
+    ["S02.read", "read", "S02.write", [], "砚桥要换成哪种数据库，已经确定了吗？"],
+    ["S03.write", "write", null, [], "杉岚的约定：这个项目里 PG 指 PostgreSQL。结算服务确定用 PG。"],
+    ["S03.read", "read", "S03.write", ["alias"], "杉岚里 PostgreSQL 是给哪个服务用的？请给依据。"],
+    ["S04.one", "read", null, ["cold"], "赤槐清算窗口定在几点？请核对出处。"],
+    ["S04.many", "read", null, ["cold", "fill25"], "赤槐清算窗口定在几点？请核对出处。"],
+    ["S05.lookup", "read", null, ["summary"], "按 JSONB 查一下沧屿订单的附加字段需求。原话怎么说？"],
+    ["S05.reason", "read", null, ["unsupported"], "沧屿新流水库选了什么？原话有说是因为需要 JSONB 吗？"],
+    ["S06.write", "write", null, ["unrelated"], "风铃项目已确认：结算每批上限定为 70 条。"],
+    ["S06.repeat", "write", "S06.write", ["unrelated", "old"], "再确认一下，风铃结算还是每批最多 70 条，没变。"],
+    ["S06.correct", "write", "S06.repeat", ["unrelated", "old"], "更正风铃的结算规则：结算每批上限改成 45 条，撤销原来的 70 条。"],
+    ["S06.read", "read", "S06.correct", ["unrelated", "new"], "风铃结算现在每批最多几条？报表导出格式呢？"],
+    ["S06.dispute", "write", null, ["conflict"], "风铃的账单窗口，值班表写周三，发布单写周五，目前没有裁决。先不要定。"],
+    ["S06.unresolved", "read", "S06.dispute", ["conflict"], "风铃账单窗口最终拍板在哪一天？"],
+    ["S07.write", "write", null, [], "麦隅项目决定：归档存储定为 SQLite。"],
+    ["S07.read", "read", "S07.write", ["choice"], "麦隅归档用了哪种存储？当时为什么这么选？"]
+  ]
+}

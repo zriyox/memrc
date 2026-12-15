@@ -71,8 +71,8 @@ func (s *Service) Startup(ctx context.Context, p *project.Project, command strin
 	ourLocal, local := team.split(local)
 	ourGlobal, global := team.split(global)
 	var b builder
-	b.add(fmt.Sprintf("memrc: your memory%s.\nRead one: %s show m12    Search every project: %s recall \"words\"\n"+
-		"Save what you learn on your own. Don't ask first.\n", name, command, command))
+	b.add(fmt.Sprintf("memrc: your memory%s.\nUse %s show with a matching ID from the list or search results. Search every project: %s recall \"words\"\n"+
+		"Save decisions and corrections on your own. Don't ask first. Not proposals or progress.\n", name, command, command))
 	if team.Connected {
 		b.add("The team is connected.\n")
 		b.titles(fmt.Sprintf("Its docs (read one: %s doc show \"title\"): ", command), team.Docs)
