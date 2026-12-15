@@ -95,8 +95,12 @@ func (s *session) askSimilar(ctx context.Context, similar []memory.Memory) error
 	}
 	fmt.Println("NOT saved yet. Similar:")
 	for _, v := range list {
-		fmt.Printf("  %s  %s\n", v.ID, v.Title)
+		fmt.Printf("  %s  %s  (%s)\n", v.ID, v.Title, v.where())
 	}
-	fmt.Printf("Same thing? Run again with --update %s. Otherwise add --new.\n", list[0].ID)
+	if len(similar) == 1 && similar[0].ProjectID != "" {
+		fmt.Printf("Read it first. Same fact and scope? Rerun with --title and --update %s. Otherwise add --new.\n", list[0].ID)
+	} else {
+		fmt.Println("Check the content and scope first. For the same fact, rerun with --title and --update followed by the matching ID, without --global. For a distinct fact, use --new.")
+	}
 	return nil
 }
