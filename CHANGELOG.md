@@ -2,6 +2,14 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.7
+
+- The app opens again for anyone who saw "this data was written by a newer memrc". Nothing was lost: the app had only refused to open the data.
+
+### 中文
+
+- 修好了打开时提示「数据是新版 memrc 写的，请升级」的问题。数据没有丢，之前只是 app 不肯打开。
+
 ## 0.2.6
 
 - What you say brings up the right memory far more often. memrc used to look at titles only. Now it weighs what a memory says too, so one comes up even when you ask in other words.
