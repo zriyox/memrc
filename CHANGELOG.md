@@ -2,6 +2,24 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.6
+
+- What you say brings up the right memory far more often. memrc used to look at titles only. Now it weighs what a memory says too, so one comes up even when you ask in other words.
+- It works in long messages. With a log or a page of code pasted in, your question used to drown. Now each sentence is looked up by itself.
+- Less that's beside the point. Everyday words no longer count, so "just give me the version that runs" doesn't bring up something unrelated. A memory that only may fit is named by its title.
+- Agents save memories that are easier to find: with the other words someone would search with, in Chinese and English.
+- A new memory holds up to 3,000 characters. A longer one has to be split. What you have already stays as it is.
+- When a similar memory exists, memrc says which project it's from, so an agent doesn't change another project's by mistake.
+
+### 中文
+
+- 你说的话更容易带出对的记忆了。以前只看标题，现在连内容一起看，换个说法问也能想起来。
+- 长消息也管用。以前贴一段日志或代码，真正的问题就被淹没了；现在一句一句分开找。
+- 不相关的少了。日常用语不再算数，说一句「直接给能跑的版本」不会再带出无关的记忆；拿不准的只列标题。
+- AI 存的记忆更好找：会顺手写上别人可能用来搜的其他说法，中英文都有。
+- 新记忆最多 3000 字，更长的要拆开存。已有的记忆不受影响。
+- 发现相似记忆时会说明它来自哪个项目，免得 AI 误改了别的项目的。
+
 ## 0.2.5
 
 - Everyone in the team can use the keys it shares. Nobody has to say yes any more: a colleague who joins gets them a few seconds after anyone who has them has memrc on. Someone taken out of the team gets nothing new, as before. The values still never reach the server.
