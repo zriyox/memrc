@@ -118,6 +118,9 @@ func asksAboutPast(said string) bool {
 	return false
 }
 
+// lessSure goes before memories named by title only.
+const lessSure = "Less sure, titles only. Read one if it fits:"
+
 // recalled is what the user just said brings to mind. Trouble with it is no
 // reason to miss a key, so it only logs.
 func recalled(ctx context.Context, app *core.App, in hookInput) []string {
@@ -152,6 +155,7 @@ func recalled(ctx context.Context, app *core.App, in hookInput) []string {
 	out := []string{head}
 	used := text.Estimate(head)
 	var shown, known, held []string
+	unsure := false
 	for _, r := range all {
 		ref := r.Memory.Ref()
 		if r.Told {
@@ -163,9 +167,15 @@ func recalled(ctx context.Context, app *core.App, in hookInput) []string {
 			line += " — " + r.Snippet
 		}
 		cost := text.Estimate(line) + 1
+		if r.Maybe && !unsure {
+			cost += text.Estimate(lessSure) + 1
+		}
 		if t.Full || used+cost > turnTokens || t.Tokens+used+cost > conversationTokens {
 			held = append(held, ref)
 			continue
+		}
+		if r.Maybe && !unsure {
+			out, unsure = append(out, lessSure), true
 		}
 		out, used = append(out, line), used+cost
 		shown = append(shown, ref)

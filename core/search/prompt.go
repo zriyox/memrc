@@ -2,19 +2,23 @@ package search
 
 import (
 	"context"
-	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/zriyox/memrc/core/memory"
-	"github.com/zriyox/memrc/internal/db"
 	"github.com/zriyox/memrc/internal/text"
 )
 
 // What the user says brings memories to mind. Most of what people say is about
 // nothing saved, and a memory beside the point does more harm than none, so
-// only a title that shares rare enough words with it counts.
+// one has to make its case: a title that shares rare enough words with what was
+// said, or strength. Strength is the search score, plus promptWord for every
+// word shared that means something, plus as much again for one in the title. A
+// score alone adds up over glue and chatter, and words alone don't say how rare
+// they are; together they tell the right memory from a wrong one far better
+// than either. The numbers come from replaying real ones.
 const (
 	promptShortest = 4    // characters; "ok" and "go on" bring nothing to mind
 	promptLooks    = 8    // how many hits are weighed
@@ -22,7 +26,27 @@ const (
 	promptSure     = 6.0  // how rare the words a title shares must add up to
 	promptPointed  = 3.0  // or this, when the title has half of what was said
 	promptPart     = 0.15 // and how much of the title that has to be
-	promptSnippet  = 60   // characters of where it was found
+	promptWord     = 8.0  // what a shared word adds to a score
+	promptRare     = 3.0  // how rare it has to be to add all of that
+	promptStrong   = 42.0 // strength that tells a memory
+	// promptMaybe is strength that may well be it. Those are named by title
+	// only, which costs little, and the agent reads the one that fits.
+	promptMaybe  = 35.0
+	promptMaybes = 3 // how many are named
+	// promptBeside is how strong a memory has to be next to the strongest.
+	promptBeside = 0.6
+	// promptBrief is how many words are weighed as one. A longer message, with a
+	// log or a page pasted in, would score high against anything, so it goes a
+	// sentence at a time. Each sentence is one more chance to be wrong: there a
+	// memory has to be stronger, and none is named on the off chance.
+	promptBrief      = 24
+	promptLongStrong = 60.0
+	// The more there is to find, the stronger the best wrong one gets: past
+	// promptMany memories, every ten times as many ask for promptMore on top.
+	promptMany    = 1000
+	promptMore    = 4.0
+	promptPieces  = 16 // sentences weighed: the first and the last of them
+	promptSnippet = 60 // characters of where it was found
 )
 
 // Recalled is a memory, and the bit of it that fits.
@@ -30,6 +54,7 @@ type Recalled struct {
 	Memory  memory.Memory
 	Snippet string
 	Told    bool // the conversation heard of it already
+	Maybe   bool // less sure: worth its title, not its words
 }
 
 // Recall finds what may bear on what the user just said. What the conversation
@@ -40,17 +65,80 @@ func (s *Service) Recall(ctx context.Context, said, here string, told map[string
 	if utf8.RuneCountInString(said) < promptShortest {
 		return nil, nil
 	}
-	hits, err := s.Find(ctx, said, here, promptLooks+min(len(told), promptLooks*4))
-	if err != nil || len(hits) == 0 {
-		return nil, err
-	}
-	w, err := s.weigher(ctx, said)
+	whole, err := s.weigher(ctx, said)
 	if err != nil {
 		return nil, err
 	}
-	f := NewFinder(said)
-	var out []Recalled
-	looked, fresh := 0, 0
+	parts := []*weigher{whole}
+	if whole.words > promptBrief {
+		parts = whole.split()
+	}
+	var found []weighed
+	at := map[string]int{}
+	for _, w := range parts {
+		some, err := s.weigh(ctx, w, here, told, len(parts) > 1)
+		if err != nil {
+			return nil, err
+		}
+		for _, one := range some {
+			i, ok := at[one.Memory.ID]
+			switch {
+			case !ok:
+				at[one.Memory.ID] = len(found)
+				found = append(found, one)
+			case one.better(found[i]):
+				found[i] = one
+			}
+		}
+	}
+	// The strongest first, and nothing that is weak beside it.
+	sort.SliceStable(found, func(i, j int) bool { return found[i].strength > found[j].strength })
+	for i, one := range found {
+		if one.strength < promptBeside*found[0].strength {
+			found = found[:i]
+			break
+		}
+	}
+	var out, maybe []Recalled
+	fresh := 0
+	for _, one := range found {
+		switch {
+		case !one.Maybe && told[one.Memory.ID]:
+			out = append(out, Recalled{Memory: one.Memory, Told: true})
+		case !one.Maybe && fresh < promptHits:
+			out = append(out, one.Recalled)
+			fresh++
+		case one.Maybe && !told[one.Memory.ID] && len(maybe) < promptMaybes:
+			maybe = append(maybe, one.Recalled)
+		}
+	}
+	return append(out, maybe...), nil
+}
+
+// weighed is a memory that one thing said brought up, and how strongly.
+type weighed struct {
+	Recalled
+	strength float64
+}
+
+func (a weighed) better(b weighed) bool {
+	if a.Maybe != b.Maybe {
+		return b.Maybe
+	}
+	return a.strength > b.strength
+}
+
+// weigh searches for one thing said and keeps what makes its case. part is true
+// for a sentence out of a longer message.
+func (s *Service) weigh(ctx context.Context, w *weigher, here string, told map[string]bool, part bool) ([]weighed, error) {
+	hits, err := s.Find(ctx, w.text, here, promptLooks+min(len(told), promptLooks*4))
+	if err != nil {
+		return nil, err
+	}
+	more := promptMore * max(0, math.Log10(w.count/promptMany))
+	f := NewFinder(w.text)
+	var out []weighed
+	looked := 0
 	for _, h := range hits {
 		m := h.Memory
 		if !told[m.ID] {
@@ -58,20 +146,29 @@ func (s *Service) Recall(ctx context.Context, said, here string, told map[string
 				break
 			}
 		}
-		fits, err := w.fits(ctx, m.Title)
+		all, err := w.shared(ctx, m.Title+"\n"+m.Summary+"\n"+m.Body+"\n"+m.Quote)
 		if err != nil {
 			return nil, err
 		}
-		if !fits {
-			continue
+		titled, err := w.shared(ctx, m.Title)
+		if err != nil {
+			return nil, err
 		}
-		if told[m.ID] {
-			out = append(out, Recalled{Memory: m, Told: true})
-			continue
+		strength := h.Score + promptWord*(all.worth+titled.worth)
+		// One word is what anything shares with something.
+		tells, names := all.words > 1 && strength >= promptStrong+more, all.words > 1 && strength >= promptMaybe+more
+		if part {
+			tells, names = all.words > 1 && strength >= promptLongStrong+more, false
+		} else if !tells {
+			if tells, err = w.fits(ctx, m.Title); err != nil {
+				return nil, err
+			}
 		}
-		out = append(out, Recalled{Memory: m, Snippet: snippetOf(f, m)})
-		if fresh++; fresh == promptHits {
-			break
+		switch {
+		case tells:
+			out = append(out, weighed{Recalled{Memory: m, Snippet: snippetOf(f, m)}, strength})
+		case names:
+			out = append(out, weighed{Recalled{Memory: m, Maybe: true}, strength})
 		}
 	}
 	return out, nil
@@ -93,86 +190,4 @@ func snippetOf(f Finder, m memory.Memory) string {
 		s = m.Summary
 	}
 	return text.Clip(text.OneLine(s), promptSnippet)
-}
-
-// weigher says how rare the words someone said are.
-type weigher struct {
-	s     *Service
-	said  map[string]bool
-	words int // how many of them mean something
-	count float64
-	rare  map[string]float64
-}
-
-func (s *Service) weigher(ctx context.Context, said string) (*weigher, error) {
-	w := &weigher{s: s, said: map[string]bool{}, rare: map[string]float64{}}
-	for _, t := range text.Tokens(said) {
-		if !w.said[t] && !glue(t) && !filler[t] {
-			w.words++
-		}
-		w.said[t] = true
-	}
-	var n int
-	if err := s.db.Read().QueryRowContext(ctx, `SELECT count(*) FROM memory WHERE state <> 'archived'`).Scan(&n); err != nil {
-		return nil, db.Explain(err)
-	}
-	w.count = float64(n)
-	return w, nil
-}
-
-// fits says whether a memory's title is about what was said. Either the words
-// they share are rare enough together, or the title has most of what was said
-// and something rare among it: a short question is all there is to go by.
-// And the words they share have to be a fair part of the title: a long title
-// shares a few words with almost anything.
-// Only the title: a summary is longer, and more of it is there by chance. What
-// this misses, the agent can still search for.
-func (w *weigher) fits(ctx context.Context, title string) (bool, error) {
-	sum, all, shared := 0.0, 0.0, 0
-	seen := map[string]bool{}
-	for _, t := range text.Tokens(title) {
-		if seen[t] || glue(t) || filler[t] {
-			continue
-		}
-		seen[t] = true
-		r, err := w.rareness(ctx, t)
-		if err != nil {
-			return false, err
-		}
-		all += r
-		if w.said[t] {
-			sum += r
-			shared++
-		}
-	}
-	if all == 0 || sum < promptPart*all {
-		return false, nil
-	}
-	return sum >= promptSure || sum >= promptPointed && shared > 0 && shared*2 >= w.words, nil
-}
-
-// glueWords are the characters Chinese holds sentences together with. Two
-// characters with one of them are mostly where one word ends and the next
-// begins, which is rare and means nothing: 的决 in 的决定.
-const glueWords = "的了是我你他她它们这那个一吗呢吧啊呀把被给得地着和与就都也还再又很"
-
-func glue(t string) bool {
-	r := []rune(t)
-	return len(r) == 2 && text.Wide(r[0]) && strings.ContainsAny(t, glueWords)
-}
-
-// rareness is the inverse document frequency of a word: 0 for one everything
-// has, more the fewer have it.
-func (w *weigher) rareness(ctx context.Context, word string) (float64, error) {
-	if r, ok := w.rare[word]; ok {
-		return r, nil
-	}
-	var n int
-	q := `"` + strings.ReplaceAll(word, `"`, ``) + `"`
-	if err := w.s.db.Read().QueryRowContext(ctx, `SELECT count(*) FROM memory_fts WHERE memory_fts MATCH ?`, q).Scan(&n); err != nil {
-		return 0, fmt.Errorf("search: %w", db.Explain(err))
-	}
-	r := max(0, math.Log(w.count/float64(n+1)))
-	w.rare[word] = r
-	return r, nil
 }
