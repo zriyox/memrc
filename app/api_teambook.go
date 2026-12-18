@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/zriyox/memrc/core"
 	"github.com/zriyox/memrc/core/commit"
@@ -63,46 +64,80 @@ type noteView struct {
 
 // Shelves is everything the user's teams share with them.
 func (a *API) Shelves() ([]shelf, error) {
-	return with(a, func(ctx context.Context, app *core.App) ([]shelf, error) {
-		repos, err := app.Team.Repos(ctx)
-		if err != nil {
-			return nil, err
-		}
-		shared, err := app.Team.All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		all, err := app.Memories.List(ctx, memory.Filter{})
-		if err != nil {
-			return nil, err
-		}
-		out := []shelf{}
-		for _, r := range repos {
-			s, err := fillShelf(ctx, app, r, all, shared)
-			if err != nil {
-				return nil, err
-			}
+	return with(a, func(ctx context.Context, app *core.App) ([]shelf, error) { return listShelves(ctx, app, true) })
+}
+
+// listShelves lists what teams share. stale says whether map pages are also
+// compared with the code in their repository.
+func listShelves(ctx context.Context, app *core.App, stale bool) ([]shelf, error) {
+	repos, err := app.Team.Repos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	shared, err := app.Team.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := app.Memories.List(ctx, memory.Filter{})
+	if err != nil {
+		return nil, err
+	}
+	out, err := fillShelves(ctx, app, repos, all, shared, stale)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(out, func(a, b shelf) int { return strings.Compare(a.Name, b.Name) })
+	teams, err := app.Team.Teams(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range teams {
+		if s := wideShelf(t, all, shared); len(s.Memories) > 0 {
 			out = append(out, s)
 		}
-		slices.SortStableFunc(out, func(a, b shelf) int { return strings.Compare(a.Name, b.Name) })
-		teams, err := app.Team.Teams(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, t := range teams {
-			if s := wideShelf(t, all, shared); len(s.Memories) > 0 {
-				out = append(out, s)
-			}
-		}
+	}
+	return out, nil
+}
+
+// fillShelves fills each repository's shelf, a few at a time. Asking git about
+// one repository says nothing about another.
+func fillShelves(ctx context.Context, app *core.App, repos []team.Repo, all []memory.Memory, shared map[string]team.Shared, stale bool) ([]shelf, error) {
+	out := make([]shelf, len(repos))
+	if len(repos) == 0 {
 		return out, nil
-	})
+	}
+	jobs := make(chan int)
+	errs := make(chan error, len(repos))
+	var wg sync.WaitGroup
+	for range min(4, len(repos)) {
+		wg.Go(func() {
+			for i := range jobs {
+				s, err := fillShelf(ctx, app, repos[i], all, shared, stale)
+				if err != nil {
+					errs <- err
+					continue
+				}
+				out[i] = s
+			}
+		})
+	}
+	for i := range repos {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		return nil, err
+	}
+	return out, nil
 }
 
 func emptyShelf(project, name, teamID string) shelf {
 	return shelf{project, name, teamID, []leaf{}, []leaf{}, []leaf{}, []leaf{}}
 }
 
-func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Memory, shared map[string]team.Shared) (shelf, error) {
+func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Memory, shared map[string]team.Shared, stale bool) (shelf, error) {
 	p, err := app.Projects.Get(ctx, r.ProjectID)
 	if err != nil {
 		return shelf{}, err
@@ -112,10 +147,16 @@ func fillShelf(ctx context.Context, app *core.App, r team.Repo, all []memory.Mem
 	if err != nil {
 		return s, err
 	}
+	var states map[string]commit.State
+	if stale {
+		states = app.Team.DocLabels(ctx, docs, p.Root)
+	}
 	for _, d := range docs {
 		x := leaf{ID: d.ID, Title: d.Title, By: d.Author}
 		if d.Map {
-			x.Stale = staleness(app.Team.Label(ctx, d, p.Root))
+			if stale {
+				x.Stale = staleness(states[d.ID])
+			}
 			s.Maps = append(s.Maps, x)
 		} else {
 			s.Docs = append(s.Docs, x)

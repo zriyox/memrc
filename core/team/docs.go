@@ -113,3 +113,27 @@ func (s *Service) Label(ctx context.Context, d Doc, root string) commit.State {
 	}
 	return st
 }
+
+// DocLabels says how each page compares with the code in root, all at once.
+// Pages without a mark aren't in the result.
+func (s *Service) DocLabels(ctx context.Context, all []Doc, root string) map[string]commit.State {
+	var marks []teamapi.Mark
+	var ids []string
+	for _, d := range all {
+		if d.Mark != nil && len(d.Mark.Files) > 0 {
+			marks, ids = append(marks, *d.Mark), append(ids, d.ID)
+		}
+	}
+	out := map[string]commit.State{}
+	if len(marks) == 0 {
+		return out
+	}
+	states, err := commit.CheckAll(ctx, root, marks)
+	if err != nil {
+		return out
+	}
+	for i, st := range states {
+		out[ids[i]] = st
+	}
+	return out
+}

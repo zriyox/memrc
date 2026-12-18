@@ -111,6 +111,8 @@ func CheckAll(ctx context.Context, dir string, marks []teamapi.Mark) ([]State, e
 	}
 	out := make([]State, len(marks))
 	var blobs map[string]bool
+	var asks []string
+	var each []int
 	for i, m := range marks {
 		out[i] = Fresh
 		for f, was := range m.Files {
@@ -125,15 +127,21 @@ func CheckAll(ctx context.Context, dir string, marks []teamapi.Mark) ([]State, e
 			if blobs[was] && now[f] == "" {
 				continue // it only goes by another name now
 			}
-			if gitinfo.EverHad(ctx, dir, was) {
+			asks, each = append(asks, was), append(each, i)
+		}
+	}
+	if len(asks) > 0 {
+		had := gitinfo.EverHadMany(ctx, dir, asks)
+		for k, i := range each {
+			if had[asks[k]] {
 				out[i] = Stale
 			} else if out[i] == Fresh {
 				out[i] = Absent
 			}
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
