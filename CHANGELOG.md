@@ -2,6 +2,14 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.8
+
+- The team page opens right away when there are many map pages. Before, each page was checked against the code one by one, which could take tens of seconds. Searching the team is quick again too.
+
+### 中文
+
+- 团队页有再多地图页面也很快就打开了。以前是一张张对照代码检查，共享仓库多的时候点一下要等几十秒；团队搜索也重新变快了。
+
 ## 0.2.7
 
 - The app opens again for anyone who saw "this data was written by a newer memrc". Nothing was lost: the app had only refused to open the data.
