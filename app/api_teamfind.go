@@ -21,11 +21,12 @@ type teamHit struct {
 
 // FindInTeam looks through what the team shares.
 func (a *API) FindInTeam(q string) ([]teamHit, error) {
-	shelves, err := a.Shelves()
-	if err != nil {
-		return nil, err
-	}
 	return with(a, func(ctx context.Context, app *core.App) ([]teamHit, error) {
+		// Searching only needs titles, not how pages compare with the code.
+		all, err := listShelves(ctx, app, false)
+		if err != nil {
+			return nil, err
+		}
 		f, out := search.NewFinder(q), []teamHit{}
 		docs, err := docParts(ctx, app)
 		if err != nil {
@@ -35,9 +36,9 @@ func (a *API) FindInTeam(q string) ([]teamHit, error) {
 		if err != nil {
 			return out, err
 		}
-		for _, s := range shelves {
-			add := func(sort string, all []leaf, parts map[string][]search.Part) {
-				for _, x := range all {
+		for _, s := range all {
+			add := func(sort string, items []leaf, parts map[string][]search.Part) {
+				for _, x := range items {
 					if v, ok := f.View(x.Title, parts[x.ID]...); ok {
 						out = append(out, teamHit{sort, s.Project, x.ID, x.Kind, x.Title, v})
 					}

@@ -22,7 +22,7 @@ var (
 	ErrShallow = errors.New("only part of the history is here; get the rest with: git fetch --unshallow")
 )
 
-func git(ctx context.Context, dir string, input []byte, args ...string) (string, error) {
+func gitCmd(ctx context.Context, dir string, input []byte, args ...string) *exec.Cmd {
 	// The app has no console of its own, and Windows would open one for git.
 	c := run.Hidden(exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...))
 	// Variables a hook of git's own might have set would point it elsewhere.
@@ -35,7 +35,11 @@ func git(ctx context.Context, dir string, input []byte, args ...string) (string,
 	if input != nil {
 		c.Stdin = bytes.NewReader(input)
 	}
-	out, err := c.Output()
+	return c
+}
+
+func git(ctx context.Context, dir string, input []byte, args ...string) (string, error) {
+	out, err := gitCmd(ctx, dir, input, args...).Output()
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w", args[0], err)
 	}
@@ -149,9 +153,42 @@ func Blobs(ctx context.Context, dir string) (map[string]bool, error) {
 	return all, nil
 }
 
-// EverHad reports whether a version of a file is anywhere in the history of
-// what's checked out.
-func EverHad(ctx context.Context, dir, blob string) bool {
-	out, err := git(ctx, dir, nil, "log", "-1", "--format=%H", "--find-object="+blob, "HEAD")
-	return err == nil && strings.TrimSpace(out) != ""
+// EverHadMany reports which of the blobs were anywhere in the history of
+// what's checked out. One walk through the history answers for all of them.
+func EverHadMany(ctx context.Context, dir string, blobs []string) map[string]bool {
+	out := map[string]bool{}
+	wanted := map[string]bool{}
+	for _, b := range blobs {
+		if b != "" {
+			wanted[b] = false
+			out[b] = false
+		}
+	}
+	if len(wanted) == 0 {
+		return out
+	}
+	walk, cancel := context.WithCancel(ctx)
+	defer cancel()
+	c := gitCmd(walk, dir, nil, "rev-list", "--objects", "HEAD")
+	pipe, err := c.StdoutPipe()
+	if err != nil || c.Start() != nil {
+		return out
+	}
+	left := len(wanted)
+	lines := bufio.NewScanner(pipe)
+	lines.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for lines.Scan() {
+		hash, _, _ := strings.Cut(lines.Text(), " ")
+		if _, ok := wanted[hash]; ok {
+			delete(wanted, hash)
+			out[hash] = true
+			left--
+			if left == 0 {
+				cancel()
+				break
+			}
+		}
+	}
+	_ = c.Wait()
+	return out
 }

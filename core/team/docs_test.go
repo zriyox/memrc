@@ -58,6 +58,46 @@ func TestDocuments(t *testing.T) {
 	}
 }
 
+func TestDocLabelsAtOnce(t *testing.T) {
+	w, _, _, bob, _, b := pair(t)
+	rb, _ := bob.Of(ctx, bob.in(b).ID)
+	save := func(title string, isMap bool) Doc {
+		t.Helper()
+		d, err := bob.SaveDoc(ctx, Doc{Title: title, Body: "src/price.go", Map: isMap, Repo: rb}, b, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	stale := save("before the change", true)
+	plain := save("not about code", false)
+	if err := os.WriteFile(filepath.Join(b, "src", "price.go"), []byte("package changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.git(b, "commit", "-qam", "change the price")
+	fresh := save("after the change", true)
+	if err := os.WriteFile(filepath.Join(b, "src", "price.go"), []byte("package never committed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	absent := save("only in my working tree", true)
+	w.git(b, "checkout", "-q", "--", ".")
+	all, err := bob.Docs(ctx, rb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := bob.DocLabels(ctx, all, b)
+	for id, want := range map[string]commit.State{
+		stale.ID:  commit.Stale,
+		fresh.ID:  commit.Fresh,
+		absent.ID: commit.Absent,
+		plain.ID:  "",
+	} {
+		if got[id] != want {
+			t.Errorf("%s: got %q, want %q", id, got[id], want)
+		}
+	}
+}
+
 func TestPagesWrittenOffline(t *testing.T) {
 	_, _, ann, bob, a, b := pair(t)
 	r, _ := ann.Of(ctx, ann.in(a).ID)
