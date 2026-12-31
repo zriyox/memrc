@@ -204,3 +204,18 @@ func TestPinnedAreAlwaysThere(t *testing.T) {
 		t.Errorf("pinning a project memory gave %v", err)
 	}
 }
+
+func TestFeedbackStaysInViewAheadOfNewerNotes(t *testing.T) {
+	s, m := setup(t)
+	rule := save(t, m, memory.Draft{ProjectID: "p1", Kind: "feedback", Title: "Never edit shipped migration files"})
+	for i := range 600 {
+		save(t, m, memory.Draft{ProjectID: "p1", Kind: "project", Title: fmt.Sprintf("Progress note %d %s", i, strings.Repeat("detail ", 6))})
+	}
+	b, err := s.Startup(ctx, &project.Project{ID: "p1", Name: "one"}, "memrc", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Hidden < 300 || !strings.Contains(b.Text, rule.Title) {
+		t.Fatalf("shown %d, hidden %d; feedback rule missing from:\n%s", b.Shown, b.Hidden, b.Text)
+	}
+}

@@ -300,3 +300,67 @@ func TestALikelyMemoryIsNamedByTitleOnly(t *testing.T) {
 		t.Fatalf("said it twice: %q", again)
 	}
 }
+
+func TestParallelSessionsHearWhatChangedLocally(t *testing.T) {
+	b := newBox(t)
+	b.file("other/.git/config", "[remote \"origin\"]\n\turl = git@host:me/other.git\n")
+	start := func(session string) {
+		in, _ := json.Marshal(map[string]string{"cwd": b.dir, "session_id": session})
+		if _, code, _ := b.hook(string(in), "session-start", "--agent", "codex"); code != 0 {
+			t.Fatalf("start %s: exit %d", session, code)
+		}
+	}
+	asSession := func(session, dir string, args ...string) {
+		c := b.cmd(args...)
+		c.Dir = dir
+		c.Env = append(c.Env, "CODEX_THREAD_ID="+session)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("memrc %v: %v\n%s", args, err, out)
+		}
+	}
+
+	b.ok("add", "--title", "Old port is 8080")
+	start("left")
+	start("right")
+
+	asSession("left", b.dir, "add", "--new", "--title", "Order amounts are in cents")
+	asSession("left", b.dir, "add", "--new", "--global", "--title", "Commits stay under 72 characters")
+	asSession("left", filepath.Join(b.home, "other"), "add", "--new", "--title", "Only for the other repo")
+
+	if got := b.told("left", "ok"); got != "" {
+		t.Fatalf("left heard its own saves: %q", got)
+	}
+	got := b.told("right", "ok")
+	if !strings.Contains(got, "changed in another session") || !strings.Contains(got, "m2 Order amounts are in cents") ||
+		!strings.Contains(got, "m3 Commits stay under 72 characters") || strings.Contains(got, "other repo") {
+		t.Fatalf("right heard: %q", got)
+	}
+	checkMemoryIDs(t, got, "m2", "m3")
+	if again := b.told("right", "ok"); again != "" {
+		t.Fatalf("right heard twice: %q", again)
+	}
+
+	// Editing an older memory, archiving one right knew, and archiving a brand-new one right never saw.
+	asSession("left", b.dir, "add", "--update", "m1", "--title", "Port moved to 9090")
+	asSession("left", b.dir, "archive", "m3")
+	asSession("left", b.dir, "add", "--new", "--title", "Fleeting note")
+	asSession("left", b.dir, "archive", "m5")
+	if got := b.told("left", "ok"); got != "" {
+		t.Fatalf("left heard its own update or archive: %q", got)
+	}
+	got = b.told("right", "ok")
+	if !strings.Contains(got, "m1 Port moved to 9090") || !strings.Contains(got, "no longer true: m3 Commits stay under 72 characters") ||
+		strings.Contains(got, "Fleeting") {
+		t.Fatalf("updates and archive: %q", got)
+	}
+	checkMemoryIDs(t, got, "m1", "m3")
+
+	// A save queued inside a read-only sandbox reaches the other running session on its next prompt.
+	dbPath := filepath.Join(b.home, ".memrc", "memrc.db")
+	os.Chmod(dbPath, 0o400)
+	asSession("left", b.dir, "add", "--new", "--title", "Queued from a sandbox")
+	os.Chmod(dbPath, 0o600)
+	if got := b.told("right", "ok"); !strings.Contains(got, "m6 Queued from a sandbox") {
+		t.Fatalf("from sandbox: %q", got)
+	}
+}

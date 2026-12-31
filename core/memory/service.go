@@ -5,13 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"time"
 	"unicode/utf8"
 
 	"github.com/zriyox/memrc/core/event"
 	"github.com/zriyox/memrc/internal/db"
-	"github.com/zriyox/memrc/internal/text"
 )
 
 // similarEnough is how much two memories must overlap before we ask whether
@@ -69,11 +67,22 @@ func create(ctx context.Context, tx *sql.Tx, d Draft, forceNew bool) (AddResult,
 	if err != nil || !ready {
 		return out, err
 	}
+	count := 0
+	if d.Thread != "" {
+		prev, err := threadCount(ctx, tx, d.Thread)
+		if err != nil {
+			return AddResult{}, err
+		}
+		count = prev + 1
+		if count > SessionLiveLimit && m.Kind != "feedback" {
+			m.State = Demand
+		}
+	}
 	if err := insert(ctx, tx, &m); err != nil {
 		return AddResult{}, err
 	}
 	id, err := event.Record(ctx, tx, event.Event{Kind: event.Add, MemoryID: m.ID, Actor: actor(d.Agent), After: m.snapshot().json()})
-	return AddResult{Status: Created, Memory: m, EventID: id}, err
+	return AddResult{Status: Created, Memory: m, EventID: id, SessionCount: count}, err
 }
 
 // check says whether m is ready to be saved. If not, the result says why.
@@ -151,25 +160,6 @@ func duplicate(err error) error {
 		return ErrDuplicate
 	}
 	return err
-}
-
-// lookAlikes returns up to five existing memories that might be the same thing.
-func lookAlikes(ctx context.Context, q db.Q, m Memory) ([]Memory, error) {
-	near, err := neighbours(ctx, q, m.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-	score := map[string]float64{}
-	var hits []Memory
-	for _, n := range near {
-		s := max(text.Overlap(m.Title, n.Title), text.Overlap(m.Title+" "+m.Summary, n.Title+" "+n.Summary))
-		if s >= similarEnough {
-			score[n.ID] = s
-			hits = append(hits, n)
-		}
-	}
-	sort.SliceStable(hits, func(i, j int) bool { return score[hits[i].ID] > score[hits[j].ID] })
-	return hits[:min(len(hits), 5)], nil
 }
 
 // Get returns one memory, by "m12" or by ID.

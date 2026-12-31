@@ -26,6 +26,10 @@ const (
 // Pinned ones have to fit in it.
 const GlobalBudget = 1500
 
+// SessionLiveLimit is how many non-feedback memories one agent session may put
+// into every future startup list before further saves become search-only.
+const SessionLiveLimit = 5
+
 // MaxTitle is the longest a title may be, in characters.
 const MaxTitle = 80
 
@@ -216,10 +220,11 @@ const (
 
 // AddResult is what happened.
 type AddResult struct {
-	Status  string
-	Memory  Memory
-	Similar []Memory
-	EventID int64
+	Status       string
+	Memory       Memory
+	Similar      []Memory
+	EventID      int64
+	SessionCount int
 }
 
 // Filter narrows a list. An empty one lists everything that isn't archived.

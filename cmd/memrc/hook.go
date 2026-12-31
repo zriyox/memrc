@@ -159,13 +159,16 @@ func startSession(ctx context.Context, app *core.App, in hookInput) (string, err
 	if err != nil {
 		return "", err
 	}
-	if err := app.CatchUp(ctx, p); err != nil {
+	teamCtx, stopTeam := spareTime(ctx, 250*time.Millisecond)
+	defer stopTeam()
+	if err := app.CatchUp(teamCtx, p); err != nil {
 		logRun("memrc hook team", 0, err)
 	}
 	b, err := app.Startup(ctx, p, myName())
 	if err != nil {
 		return "", err
 	}
+	startTold(ctx, app, in.session())
 	if err := app.Team.Began(ctx, in.session()); err != nil {
 		logRun("memrc hook team", 0, err)
 	}
@@ -173,6 +176,18 @@ func startSession(ctx context.Context, app *core.App, in hookInput) (string, err
 		return b.Text + afterShorter(ctx, app, in.session(), agentReads-utf8.RuneCountInString(b.Text)), nil
 	}
 	return b.Text, nil
+}
+
+// spareTime leaves reserve at the end of ctx for local database reads, so a
+// slow or unreachable team server never drops local memories on the floor.
+func spareTime(ctx context.Context, reserve time.Duration) (context.Context, context.CancelFunc) {
+	if end, ok := ctx.Deadline(); ok {
+		if left := time.Until(end) - reserve; left > 0 {
+			return context.WithTimeout(ctx, left)
+		}
+		return context.WithTimeout(ctx, time.Millisecond)
+	}
+	return context.WithCancel(ctx)
 }
 
 // session is what the agent calls this conversation.
@@ -187,7 +202,9 @@ func teamNews(ctx context.Context, app *core.App, in hookInput) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	if err := app.CatchUp(ctx, nil); err != nil {
+	teamCtx, stopTeam := spareTime(ctx, 300*time.Millisecond)
+	defer stopTeam()
+	if err := app.CatchUp(teamCtx, nil); err != nil {
 		logRun("memrc hook team", 0, err)
 	}
 	return app.News(ctx, in.session(), p)
@@ -216,16 +233,16 @@ func readPrompt(ctx context.Context, app *core.App, in hookInput) (string, error
 	return strings.Join(out, "\n"), nil
 }
 
-// news is teamNews as a list. Trouble with it is no reason to miss a key.
+// news reports what changed in a team or in another local session. Trouble
+// with it is no reason to miss a key.
 func news(ctx context.Context, app *core.App, in hookInput) []string {
-	s, err := teamNews(ctx, app, in)
-	if err != nil {
+	var out []string
+	if s, err := teamNews(ctx, app, in); err != nil {
 		logRun("memrc hook team", 0, err)
+	} else if s != "" {
+		out = append(out, s)
 	}
-	if err != nil || s == "" {
-		return nil
-	}
-	return []string{s}
+	return append(out, localNews(ctx, app, in)...)
 }
 
 // hookCmd only exists for --help. Hooks are handled before cobra gets a say, so

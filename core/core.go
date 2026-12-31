@@ -81,6 +81,15 @@ func (a *App) Sync(ctx context.Context) (memory.PullReport, error) {
 	return a.Memories.Pull(ctx)
 }
 
+// Collect stores what sandboxed agents left behind, when the database can be
+// written.
+func (a *App) Collect(ctx context.Context) error {
+	if a.DB.ReadOnly() {
+		return nil
+	}
+	return a.collect(ctx)
+}
+
 // collect stores what sandboxed agents left behind.
 func (a *App) collect(ctx context.Context) error {
 	return inbox.Each(home.Inbox(), func(body []byte) error {

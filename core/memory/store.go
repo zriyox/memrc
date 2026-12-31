@@ -67,6 +67,12 @@ func neighbours(ctx context.Context, q db.Q, projectID string) ([]Memory, error)
 	return many(ctx, q, `WHERE (project_id IS NULL OR project_id = ?) AND state <> 'archived'`, projectID)
 }
 
+// threadCount is how many active memories one agent conversation saved so far.
+func threadCount(ctx context.Context, q db.Q, thread string) (n int, err error) {
+	err = q.QueryRowContext(ctx, `SELECT count(*) FROM memory WHERE thread_id = ? AND state <> 'archived'`, thread).Scan(&n)
+	return n, db.Explain(err)
+}
+
 // insert stores m and fills in its number.
 func insert(ctx context.Context, tx *sql.Tx, m *Memory) error {
 	err := tx.QueryRowContext(ctx, `INSERT INTO memory

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,7 @@ const (
 	conversationTokens = 10000
 	recapTokens        = 400
 	pastWarnings       = 5
+	localNewsLines     = 8
 	keepTold           = 30 * 24 * time.Hour
 )
 
@@ -34,15 +36,15 @@ const (
 // the sandbox inbox, because a sandbox may not write the database but can
 // write there, and without it the same thing would come up every turn.
 type told struct {
-	IDs    []string `json:"ids"`
-	Tokens int      `json:"tokens"`
-	Full   bool     `json:"full"`
-	Warned int      `json:"warned"`
-	// Asked is the last thing said that got the warning. Antigravity asks again
-	// before every step it takes, with the same words.
-	Asked string `json:"asked,omitempty"`
-	// Shorter means the conversation was made shorter and hasn't been told since.
-	Shorter bool `json:"shorter,omitempty"`
+	IDs     []string `json:"ids"`
+	Tokens  int      `json:"tokens"`
+	Full    bool     `json:"full"`
+	Warned  int      `json:"warned"`
+	Asked   string   `json:"asked,omitempty"`   // last prompt that got the past-warning
+	Shorter bool     `json:"shorter,omitempty"` // compacted and not recapped yet
+	Seen    int64    `json:"seen,omitempty"`    // latest local event known here
+	Started bool     `json:"started,omitempty"`
+	Own     []int64  `json:"own,omitempty"`
 
 	path string
 }
@@ -118,6 +120,128 @@ func asksAboutPast(said string) bool {
 	return false
 }
 
+// startTold records where the event history was when a session started.
+func startTold(ctx context.Context, app *core.App, session string) {
+	if session == "" {
+		return
+	}
+	last, err := app.NewestEvent(ctx)
+	if err != nil {
+		logRun("memrc hook news", 0, err)
+		return
+	}
+	t := loadTold(session)
+	t.Seen, t.Started, t.Own = last, true, nil
+	if err := t.save(); err != nil {
+		logRun("memrc hook news", 0, err)
+	}
+}
+
+// noteOwn marks an event as this conversation's own change, so it won't be told
+// about what it just saved or archived itself.
+func noteOwn(session string, eventID int64) {
+	if session == "" || eventID <= 0 {
+		return
+	}
+	t := loadTold(session)
+	if !slices.Contains(t.Own, eventID) {
+		t.Own = append(t.Own, eventID)
+		_ = t.save()
+	}
+}
+
+// localNews reports memories another local session or the app changed since
+// this conversation's last turn.
+func localNews(ctx context.Context, app *core.App, in hookInput) []string {
+	session := in.session()
+	if session == "" {
+		return nil
+	}
+	if err := app.Collect(ctx); err != nil {
+		logRun("memrc hook collect", 0, err)
+	}
+	last, err := app.NewestEvent(ctx)
+	if err != nil {
+		logRun("memrc hook news", 0, err)
+		return nil
+	}
+	t := loadTold(session)
+	if !t.Started {
+		t.Seen, t.Started, t.Own = last, true, nil
+		_ = t.save()
+		return nil
+	}
+	if last <= t.Seen {
+		if len(t.Own) > 0 {
+			t.Own = nil
+			_ = t.save()
+		}
+		return nil
+	}
+	changes, err := app.LocalNews(ctx, t.Seen, projectIDAt(ctx, app, in.Cwd))
+	if err != nil {
+		logRun("memrc hook news", 0, err)
+		return nil
+	}
+	lines := t.applyChanges(changes, session)
+	t.Seen, t.Own = last, nil
+	if err := t.save(); err != nil {
+		logRun("memrc hook news", 0, err)
+		return nil
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	head := fmt.Sprintf("memrc: changed in another session. Use %s show only for a matching ID below.", myName())
+	return []string{strings.Join(append([]string{head}, lines...), "\n")}
+}
+
+func (t *told) applyChanges(changes []core.LocalChange, session string) []string {
+	var lines []string
+	extra := 0
+	for _, c := range changes {
+		if slices.Contains(t.Own, c.EventID) || (!c.Gone && c.Memory.Thread == session) {
+			continue
+		}
+		t.rememberChange(c)
+		if len(lines) == localNewsLines {
+			extra++
+			continue
+		}
+		line := fmt.Sprintf("%s %s", c.Memory.Ref(), text.OneLine(c.Memory.Title))
+		if c.Gone {
+			line = fmt.Sprintf("no longer true: %s %s", c.Memory.Ref(), text.OneLine(c.Memory.Title))
+		}
+		lines = append(lines, line)
+	}
+	if extra > 0 {
+		lines = append(lines, fmt.Sprintf("and %d more", extra))
+	}
+	return lines
+}
+
+func (t *told) rememberChange(c core.LocalChange) {
+	if c.Gone {
+		t.IDs = slices.DeleteFunc(t.IDs, func(id string) bool { return id == c.Memory.ID })
+	} else if !slices.Contains(t.IDs, c.Memory.ID) {
+		t.IDs = append(t.IDs, c.Memory.ID)
+	}
+}
+
+func projectIDAt(ctx context.Context, app *core.App, cwd string) string {
+	if !filepath.IsAbs(cwd) {
+		return ""
+	}
+	p, err := app.Projects.Resolve(ctx, cwd)
+	if err != nil {
+		logRun("memrc hook recall", 0, err)
+	}
+	if p == nil {
+		return ""
+	}
+	return p.ID
+}
+
 // lessSure goes before memories named by title only.
 const lessSure = "Less sure, titles only. Read one if it fits:"
 
@@ -130,14 +254,7 @@ func recalled(ctx context.Context, app *core.App, in hookInput) []string {
 		return nil
 	}
 	t := loadTold(session)
-	here := ""
-	if filepath.IsAbs(in.Cwd) {
-		if p, err := app.Projects.Resolve(ctx, in.Cwd); err != nil {
-			logRun("memrc hook recall", 0, err)
-		} else if p != nil {
-			here = p.ID
-		}
-	}
+	here := projectIDAt(ctx, app, in.Cwd)
 	skip := map[string]bool{}
 	for _, id := range t.IDs {
 		skip[id] = true
@@ -179,7 +296,9 @@ func recalled(ctx context.Context, app *core.App, in hookInput) []string {
 		}
 		out, used = append(out, line), used+cost
 		shown = append(shown, ref)
-		t.IDs = append(t.IDs, r.Memory.ID)
+		if !slices.Contains(t.IDs, r.Memory.ID) {
+			t.IDs = append(t.IDs, r.Memory.ID)
+		}
 	}
 	if len(shown) == 0 {
 		out, used = nil, 0
@@ -221,7 +340,7 @@ func (t *told) recap(ctx context.Context, app *core.App) string {
 	used := 0
 	for i := len(t.IDs) - 1; i >= 0; i-- { // the latest first
 		m, err := app.Memories.Get(ctx, t.IDs[i])
-		if err != nil || m.State != "live" {
+		if err != nil || m.State == "archived" {
 			continue
 		}
 		line := m.Ref() + " " + text.OneLine(m.Title)

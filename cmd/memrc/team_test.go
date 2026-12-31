@@ -191,6 +191,27 @@ func TestAStuckServerDoesNotHoldAnyoneUp(t *testing.T) {
 	if out := o.ann.ok("add", "--team", "--title", "saved all the same"); !strings.HasPrefix(out, "saved m2") {
 		t.Errorf("%q", out)
 	}
+
+	// An unshared personal repository on Bob's machine shouldn't hit a stuck
+	// team server twice (once in Adopt and again in Sync).
+	side := filepath.Join(o.bob.home, "personal")
+	os.MkdirAll(side, 0o755)
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"-c", "user.name=Bob", "-c", "user.email=b@example.com", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "init"},
+		{"remote", "add", "origin", "git@host:bob/personal.git"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", side}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	before := o.asked.Load()
+	sideIn := `{"cwd":"` + side + `","session_id":"p1","prompt":"x"}`
+	o.bob.hook(sideIn, "session-start", "--agent", "claude")
+	o.bob.hook(sideIn, "prompt", "--agent", "claude")
+	if hits := o.asked.Load() - before; hits != 1 {
+		t.Errorf("personal repo hit the stuck server %d times, want 1", hits)
+	}
 }
 
 func TestTeamKeysOnTheCommandLine(t *testing.T) {
