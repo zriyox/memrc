@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/zriyox/memrc/core/project"
 	"github.com/zriyox/memrc/internal/gitinfo"
@@ -165,7 +166,13 @@ func (s *Service) Adopt(ctx context.Context, p project.Project) error {
 			if len(in.IDs) == 0 {
 				return out, nil
 			}
-			return out, s.Ask(ctx, t.ID, "POST", "/v1/known", in, &out)
+			if err = s.Ask(ctx, t.ID, "POST", "/v1/known", in, &out); err != nil {
+				late := context.WithoutCancel(ctx)
+				_ = s.db.Tx(late, func(tx *sql.Tx) error {
+					return setDown(late, tx, t.ID, time.Now().Add(breather).UnixMilli())
+				})
+			}
+			return out, err
 		}, []project.Project{p})
 		if err != nil {
 			return err
