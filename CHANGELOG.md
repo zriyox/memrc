@@ -2,6 +2,20 @@
 
 Every version says what's new in English and in Chinese. The app shows its users the one they read.
 
+## 0.2.9
+
+- Running sessions stay in sync on the same computer. Add, change or archive a memory in one window or in the app, and another open session hears about it on your next message.
+- Duplicate checking catches superseded notes even in long Chinese titles. When a new decision replaces an older one, agents are pointed to the existing entry to update instead of leaving two conflicting notes behind.
+- Feedback rules come first when a session starts, so a busy project with hundreds of notes never pushes your corrections out of view. A single runaway session that saves many notes in a row keeps extras searchable on demand rather than crowding every future startup.
+- Sessions start reliably when a team server is offline, even in personal repositories that aren't shared with the team.
+
+### 中文
+
+- 同一台电脑上并行开的多个会话能同步记忆了。在一个窗口或客户端里新增、修改或归档了记忆，另一个开着的会话在你下次发消息时就会自动收到提醒。
+- 长标题的中文记忆更容易识别出重复和改口了。新决定推翻旧说法时，会找出原来的那条让 AI 直接更新，不再留下两条互相矛盾的记忆。
+- 会话开始时优先展示你纠正过的规则，项目里攒了几百条笔记也不会把早期的纠错挤出视野；单次长对话连写太多笔记时，超出的部分转为按需检索，不再塞满每次开局。
+- 团队服务器连不上时，在没加入团队的个人仓库里开新会话也不会再连续等待超时了。
+
 ## 0.2.8
 
 - The team page opens right away when there are many map pages. Before, each page was checked against the code one by one, which could take tens of seconds. Searching the team is quick again too.
