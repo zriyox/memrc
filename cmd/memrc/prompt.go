@@ -340,7 +340,7 @@ func (t *told) recap(ctx context.Context, app *core.App) string {
 	used := 0
 	for i := len(t.IDs) - 1; i >= 0; i-- { // the latest first
 		m, err := app.Memories.Get(ctx, t.IDs[i])
-		if err != nil || m.State != "live" {
+		if err != nil || m.State == "archived" {
 			continue
 		}
 		line := m.Ref() + " " + text.OneLine(m.Title)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -94,5 +95,43 @@ func TestSimilarMemoriesDoNotPreselectAnUpdateAcrossScopes(t *testing.T) {
 				t.Errorf("missing scope or preselected candidate %s: %q", row.ID, output)
 			}
 		}
+	}
+}
+
+func TestBurstSessionOverflowMovesToOnDemandWithWarning(t *testing.T) {
+	box := newBox(t)
+	saveAs := func(args ...string) string {
+		c := box.cmd(append([]string{"add"}, args...)...)
+		c.Env = append(c.Env, "CODEX_THREAD_ID=goal-burst")
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("add %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	for i := 1; i <= 5; i++ {
+		out := saveAs("--new", "--title", fmt.Sprintf("Distinct subsystem note %d", i))
+		if out != fmt.Sprintf("saved m%d\n", i) {
+			t.Fatalf("save %d: %q", i, out)
+		}
+	}
+	sixth := saveAs("--new", "--title", "Benchmark run 6 for orchidparser")
+	if !strings.Contains(sixth, "saved m6 (on-demand only: 6 saved in this session") {
+		t.Fatalf("sixth output: %q", sixth)
+	}
+	// Feedback rules always remain live at startup even in a long session.
+	seventh := saveAs("--new", "--kind", "feedback", "--title", "Never edit shipped migrations")
+	if seventh != "saved m7\n" {
+		t.Fatalf("feedback output: %q", seventh)
+	}
+
+	input := `{"cwd":"` + box.dir + `","session_id":"fresh"}`
+	startup, code, _ := box.hook(input, "session-start", "--agent", "codex")
+	if code != 0 || strings.Contains(startup, "orchidparser") || !strings.Contains(startup, "Never edit shipped migrations") {
+		t.Fatalf("startup text: %s", startup)
+	}
+	// On-demand notes remain searchable.
+	if found := box.ok("recall", "orchidparser"); !strings.Contains(found, "m6") {
+		t.Fatalf("recall missed on-demand note: %s", found)
 	}
 }

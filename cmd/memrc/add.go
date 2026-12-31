@@ -68,6 +68,11 @@ func (s *session) add(ctx context.Context, d memory.Draft, mode memory.AddMode) 
 	}
 	switch r.Status {
 	case memory.Created:
+		if !s.json && r.Memory.State == memory.Demand {
+			fmt.Printf("saved %s (on-demand only: %d saved in this session; skip per-commit test or benchmark progress, and --update or archive superseded notes)\n",
+				r.Memory.Ref(), r.SessionCount)
+			return nil
+		}
 		return s.say("saved", r.Memory.Ref())
 	case memory.Updated:
 		return s.say("updated", r.Memory.Ref())
