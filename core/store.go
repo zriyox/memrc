@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/zriyox/memrc/core/memory"
+	"github.com/zriyox/memrc/core/team"
 	"github.com/zriyox/memrc/internal/db"
 )
 
@@ -39,4 +41,64 @@ func (a *App) SaveSetting(ctx context.Context, key, value string) error {
 			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
 		return err
 	})
+}
+
+// LocalChange is a memory changed on this computer since a session last looked.
+type LocalChange struct {
+	EventID int64
+	Memory  memory.Memory
+	Gone    bool
+}
+
+// NewestEvent returns the latest event number, or 0 when nothing happened yet.
+func (a *App) NewestEvent(ctx context.Context) (id int64, err error) {
+	err = a.DB.Read().QueryRowContext(ctx, `SELECT ifnull(max(id), 0) FROM event`).Scan(&id)
+	return id, db.Explain(err)
+}
+
+// LocalNews lists memories in projectID (plus global ones) changed on this
+// computer after the given event. What came from a team server is reported by
+// News instead.
+func (a *App) LocalNews(ctx context.Context, after int64, projectID string) ([]LocalChange, error) {
+	rows, err := a.DB.Read().QueryContext(ctx, `
+		SELECT e.id, m.id, EXISTS (SELECT 1 FROM event old WHERE old.memory_id = m.id AND old.id <= ?1)
+		FROM event e JOIN memory m ON m.id = e.memory_id
+		WHERE e.id IN (SELECT max(id) FROM event WHERE id > ?1 AND memory_id IS NOT NULL GROUP BY memory_id)
+		AND e.actor NOT LIKE ?2 || '%'
+		AND e.kind NOT IN ('pin', 'demand')
+		AND (m.project_id IS NULL OR (?3 <> '' AND m.project_id = ?3))
+		ORDER BY e.id`, after, team.Colleague, projectID)
+	if err != nil {
+		return nil, db.Explain(err)
+	}
+	defer rows.Close()
+	type hit struct {
+		eventID int64
+		memID   string
+		existed bool
+	}
+	var hits []hit
+	for rows.Next() {
+		var h hit
+		if err := rows.Scan(&h.eventID, &h.memID, &h.existed); err != nil {
+			return nil, err
+		}
+		hits = append(hits, h)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, db.Explain(err)
+	}
+	var out []LocalChange
+	for _, h := range hits {
+		m, err := a.Memories.Get(ctx, h.memID)
+		if err != nil {
+			return nil, err
+		}
+		gone := m.State == memory.Archived
+		if gone && !h.existed {
+			continue
+		}
+		out = append(out, LocalChange{EventID: h.eventID, Memory: m, Gone: gone})
+	}
+	return out, nil
 }
