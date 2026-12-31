@@ -18,9 +18,11 @@ func changeCmd(use, short, done string, do func(ctx context.Context, s *session,
 	return &cobra.Command{
 		Use: use, Short: short, Args: cobra.ExactArgs(1),
 		RunE: with(func(ctx context.Context, s *session, args []string) error {
-			if _, err := do(ctx, s, args[0]); err != nil {
+			id, err := do(ctx, s, args[0])
+			if err != nil {
 				return fmt.Errorf("%s: %w", args[0], err)
 			}
+			noteOwn(s.thread, id)
 			return s.say(done, args[0])
 		}),
 	}
@@ -78,6 +80,7 @@ func undoCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			noteOwn(s.thread, done)
 			if s.json {
 				return printJSON(map[string]any{"status": "undone", "change": done})
 			}

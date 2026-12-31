@@ -62,6 +62,7 @@ func (s *session) add(ctx context.Context, d memory.Draft, mode memory.AddMode) 
 	if err != nil {
 		return err
 	}
+	noteOwn(s.thread, r.EventID)
 	if d.Team != "" && r.Memory.ID != "" {
 		return s.share(ctx, r, d.Team == memory.ForTeam)
 	}

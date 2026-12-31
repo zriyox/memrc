@@ -342,9 +342,12 @@ func TestParallelSessionsHearWhatChangedLocally(t *testing.T) {
 
 	// Editing an older memory, archiving one right knew, and archiving a brand-new one right never saw.
 	asSession("left", b.dir, "add", "--update", "m1", "--title", "Port moved to 9090")
-	b.ok("archive", "m3")
+	asSession("left", b.dir, "archive", "m3")
 	asSession("left", b.dir, "add", "--new", "--title", "Fleeting note")
-	b.ok("archive", "m5")
+	asSession("left", b.dir, "archive", "m5")
+	if got := b.told("left", "ok"); got != "" {
+		t.Fatalf("left heard its own update or archive: %q", got)
+	}
 	got = b.told("right", "ok")
 	if !strings.Contains(got, "m1 Port moved to 9090") || !strings.Contains(got, "no longer true: m3 Commits stay under 72 characters") ||
 		strings.Contains(got, "Fleeting") {
