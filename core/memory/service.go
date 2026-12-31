@@ -67,11 +67,22 @@ func create(ctx context.Context, tx *sql.Tx, d Draft, forceNew bool) (AddResult,
 	if err != nil || !ready {
 		return out, err
 	}
+	count := 0
+	if d.Thread != "" {
+		prev, err := threadCount(ctx, tx, d.Thread)
+		if err != nil {
+			return AddResult{}, err
+		}
+		count = prev + 1
+		if count > SessionLiveLimit && m.Kind != "feedback" {
+			m.State = Demand
+		}
+	}
 	if err := insert(ctx, tx, &m); err != nil {
 		return AddResult{}, err
 	}
 	id, err := event.Record(ctx, tx, event.Event{Kind: event.Add, MemoryID: m.ID, Actor: actor(d.Agent), After: m.snapshot().json()})
-	return AddResult{Status: Created, Memory: m, EventID: id}, err
+	return AddResult{Status: Created, Memory: m, EventID: id, SessionCount: count}, err
 }
 
 // check says whether m is ready to be saved. If not, the result says why.
