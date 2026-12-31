@@ -13,7 +13,7 @@ Use the user's words. Don't mention memrc, commands or IDs unless asked.
 
 ## Save
 
-Save decisions (就用这个), preferences (以后都这样), corrections and verified findings immediately and quietly. Skip progress, proposals, guesses, obvious code details and keys. One fact per call. Don't search first: `memrc add` tells you if a similar one exists.
+Save decisions (就用这个), preferences (以后都这样), corrections and non-obvious traps immediately and quietly. Skip progress, per-commit test or benchmark runs, deployment status, proposals, guesses, obvious code details and keys. One fact per call. Don't search first: `memrc add` tells you if a similar one exists.
 
 ```
 memrc add --kind project --title "Use pnpm for the web app" \
@@ -31,7 +31,7 @@ END
 - **Quote**: exact user words. Omit for your own findings.
 - **Kind**: `--kind` takes `project` (decisions), `reference` (resources), `feedback` (rules) or `user` (preferences). Stay local unless explicitly universal; only then create with `--global`.
 - It answers "NOT saved yet" with similar ones? Read them. Same fact and scope: `memrc add --update` followed by that ID, required `--title` and all corrected fields, including stale summary, body and quote, without `--global`. Unchanged: stop. Distinct fact: run again with `--new`. Use `--new` only then.
-- One you read is wrong now? Update it the same way. Forget (忘掉)? `memrc archive` with the verified matching ID. Ambiguous target? Ask before changing it.
+- One you read or replaced is wrong or superseded now? Update it the same way, or `memrc archive` it so old and new don't contradict. Forget (忘掉)? `memrc archive` with the verified matching ID. Ambiguous target? Ask before changing it.
 
 ## Team
 
