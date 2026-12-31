@@ -91,6 +91,43 @@ func TestUnrelatedMemoriesDoNotAsk(t *testing.T) {
 	}
 }
 
+func TestLongChineseTitlesCatchSupersededPoliciesWithoutFalseAlarms(t *testing.T) {
+	s := setup(t)
+	topics := []string{
+		"画布编辑器导出固定使用双声道立体声与标准采样率",
+		"云端渲染队列超时定为五分钟并写明错误码",
+		"管理后台表格筛选组件统一使用内置分页器",
+		"桌面安装包签名脚本只认正式发行分支代码",
+		"支付回调验签失败时保留原始请求头排查",
+		"字幕时间轴对齐按语音停顿切分而不按字数硬切",
+		"素材分片上传在断网重连后复用已有校验票据",
+		"深色模式下侧边导航栏图标保持高对比度描边",
+		"多语言词条校验要求中英文占位符完全一致",
+		"日志归档任务每天凌晨压缩超过七天的旧文件",
+		"团队共享密钥在移除成员后自动轮换会话锁",
+		"本地预览窗口缩放时维持原视频画幅比例不变",
+	}
+	for _, title := range topics {
+		if r := add(t, s, Draft{Title: "星云产品 " + title}, AddMode{ForceNew: true}); r.Status != Created {
+			t.Fatalf("seed %q: %+v", title, r)
+		}
+	}
+	oldPolicy := add(t, s, Draft{Title: "星云产品客户端暂不开源，基础模板禁止商业用途"}, AddMode{})
+	if oldPolicy.Status != Created {
+		t.Fatalf("old policy: %+v", oldPolicy)
+	}
+	// A reversed policy on the same subject shares rare words ("开源", "模板", "商业/商用") despite low raw 2-gram Jaccard.
+	revised := add(t, s, Draft{Title: "星云产品开源部分均允许商业用途，基础模板也放开限制"}, AddMode{})
+	if revised.Status != Similar || len(revised.Similar) == 0 || revised.Similar[0].ID != oldPolicy.Memory.ID {
+		t.Fatalf("expected superseded policy match %s, got %+v", oldPolicy.Memory.Ref(), revised)
+	}
+	// Another note that only shares the project prefix ("星云产品") must not trigger a false positive.
+	distinct := add(t, s, Draft{Title: "星云产品音频降噪默认关闭硬件回声消除开关"}, AddMode{})
+	if distinct.Status != Created {
+		t.Fatalf("distinct note was blocked: %+v", distinct)
+	}
+}
+
 func TestGlobalCoversEveryProject(t *testing.T) {
 	s := setup(t)
 	if _, err := s.Add(ctx, Draft{Title: "use pnpm", Global: true}, AddMode{}); err != nil {
