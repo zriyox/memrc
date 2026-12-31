@@ -193,12 +193,16 @@ func (b *builder) section(head string, all []memory.Memory, budget int, line fun
 	}
 }
 
-// rank puts pinned memories first, then the ones used lately, then new ones.
+// rank puts pinned memories first, then feedback rules, then the ones used
+// lately, then new ones.
 func rank(all []memory.Memory) {
 	sort.SliceStable(all, func(i, j int) bool {
 		a, b := all[i], all[j]
 		if a.Pinned != b.Pinned {
 			return a.Pinned
+		}
+		if (a.Kind == "feedback") != (b.Kind == "feedback") {
+			return a.Kind == "feedback"
 		}
 		if a.UsedAt != b.UsedAt {
 			return a.UsedAt > b.UsedAt
